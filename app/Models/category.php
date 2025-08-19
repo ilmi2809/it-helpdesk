@@ -10,9 +10,9 @@ class Category extends Model
     protected $fillable = [
         'name',
         'description',
-        'parent_id',   // <-- penting
-        'slug',        // kalau kamu punya kolom slug
-        'order',       // kalau kamu pakai kolom order
+        'parent_id',
+        'slug',
+        'order',
     ];
 
     public function slaPolicy()
@@ -25,9 +25,10 @@ class Category extends Model
         return $this->hasMany(Ticket::class);
     }
 
+    // Semua teknisi yang punya kategori ini
     public function technicians()
     {
-        return $this->belongsToMany(User::class, 'category_technician', 'category_id', 'technician_id');
+        return $this->belongsToMany(User::class, 'category_user', 'category_id', 'user_id');
     }
 
     public function scopeParents($q)
@@ -35,21 +36,22 @@ class Category extends Model
         return $q->whereNull('parent_id');
     }
 
-    public function scopeChildrenOf($q,$id)
+    public function scopeChildrenOf($q, $id)
     {
-        return $q->where('parent_id',$id);
+        return $q->where('parent_id', $id);
     }
 
     public function parent()
     {
-        return $this->belongsTo(Category::class,'parent_id');
+        return $this->belongsTo(Category::class, 'parent_id');
     }
 
     public function children()
     {
-        return $this->hasMany(Category::class,'parent_id');
+        return $this->hasMany(Category::class, 'parent_id');
     }
 
+    // Full name kategori: "PARENT - CHILD"
     public function getFullNameAttribute()
     {
         if ($this->parent) {
@@ -57,5 +59,11 @@ class Category extends Model
         }
         return $this->name;
     }
-}
 
+    // Alias untuk teknisi (bisa dipakai di TicketController)
+    public function users()
+    {
+        return $this->belongsToMany(User::class, 'category_user', 'category_id', 'user_id');
+    }
+
+}

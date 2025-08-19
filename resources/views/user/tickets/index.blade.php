@@ -23,6 +23,13 @@
                     'low' => 'bg-green-500',
                     default => 'bg-gray-400'
                 };
+
+                $statusColor = match(strtolower($ticket->status)) {
+                    'new' => 'bg-gray-200 text-gray-700',
+                    'on_going' => 'bg-blue-200 text-blue-700',
+                    'resolved' => 'bg-green-200 text-green-700',
+                    default => 'bg-gray-200 text-gray-700'
+                };
             @endphp
 
             <div class="bg-white rounded-xl shadow-sm p-4 border border-gray-100 hover:shadow-md transition">
@@ -35,6 +42,9 @@
                         <span class="text-xs text-gray-600 bg-gray-100 px-2 py-0.5 rounded-full font-medium">
                             {{ ucfirst($ticket->priority) }} Priority
                         </span>
+                        <span class="text-xs px-2 py-0.5 rounded-full font-medium {{ $statusColor }}">
+                            {{ ucfirst(str_replace('_', ' ', $ticket->status)) }}
+                        </span>
                     </div>
                     <p class="text-xs text-gray-500">{{ $ticket->created_at->format('d M Y, H:i') }}</p>
                 </div>
@@ -44,8 +54,17 @@
                     <p class="text-sm text-gray-600 mt-1">{{ Str::limit($ticket->description, 100) }}</p>
                 </div>
 
+                {{-- Assigned Technician --}}
+                <div class="mt-3 text-xs text-gray-500">
+                    @if($ticket->technician)
+                        Assigned to: <span class="font-medium text-gray-800">{{ $ticket->technician->name }}</span>
+                    @else
+                        <span class="italic text-gray-400">Waiting for assignment</span>
+                    @endif
+                </div>
+
                 <div class="text-right mt-4">
-                    <a href="{{ route('user.tickets.index', $ticket->id) }}"
+                    <a href="{{ route('user.tickets.show', $ticket->id) }}"
                        class="text-sm font-medium text-red-600 hover:underline">
                         View Ticket →
                     </a>

@@ -2,24 +2,20 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Ticket extends Model
 {
-    use HasFactory;
-
     protected $fillable = [
         'ticket_number',
+        'user_id',
+        'assigned_to', // wajib ada
+        'category_id',
         'title',
         'description',
-        'status',
-        'priority',
-        'user_id',
-        'category_id',
-        'department_id',
         'location',
-        'assignee_id',
+        'priority',
+        'status'
     ];
 
     public function user()
@@ -27,19 +23,14 @@ class Ticket extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function assignee()
+    public function technician()
     {
-        return $this->belongsTo(User::class, 'assignee_id'); // ✅ relasi teknisi
+        return $this->belongsTo(User::class, 'assigned_to');
     }
 
     public function category()
     {
         return $this->belongsTo(Category::class);
-    }
-
-    public function department()
-    {
-        return $this->belongsTo(Department::class);
     }
 
     public function logs()

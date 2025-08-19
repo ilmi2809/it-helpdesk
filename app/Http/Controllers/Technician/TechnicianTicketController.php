@@ -12,7 +12,7 @@ class TechnicianTicketController extends Controller
 {
     public function index()
     {
-        $tickets = Ticket::where('assignee_id', Auth::id())->latest()->get();
+        $tickets = Ticket::where('assigned_to', Auth::id())->latest()->get();
         return view('technician.tickets.index', compact('tickets'));
     }
 
@@ -25,14 +25,14 @@ class TechnicianTicketController extends Controller
     public function update(Request $request, Ticket $ticket)
     {
         $ticket->update([
-            'status' => $request->status,
+            'status'   => $request->status,
             'priority' => $request->priority,
         ]);
 
         TicketLog::create([
             'ticket_id' => $ticket->id,
-            'user_id' => Auth::id(),
-            'message' => 'Ticket updated by technician.'
+            'user_id'   => Auth::id(),
+            'message'   => 'Ticket updated by technician.'
         ]);
 
         return back()->with('success', 'Ticket updated');
@@ -42,8 +42,8 @@ class TechnicianTicketController extends Controller
     {
         TicketLog::create([
             'ticket_id' => $ticket->id,
-            'user_id' => Auth::id(),
-            'message' => $request->message,
+            'user_id'   => Auth::id(),
+            'message'   => $request->message,
         ]);
 
         return back()->with('success', 'Reply added.');

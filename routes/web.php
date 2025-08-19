@@ -48,16 +48,26 @@ Route::middleware(['auth', CheckRole::class . ':admin'])
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::get('/users/create', [UserController::class, 'create'])->name('users.create');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
-    Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
-    Route::put('/users/{user}', [UserController::class, 'update'])->name('users.update');
-    Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+
+    // add numeric constraint to avoid accidental matches
+    Route::get('/users/{user}/edit', [UserController::class, 'edit'])
+        ->whereNumber('user')
+        ->name('users.edit');
+    Route::put('/users/{user}', [UserController::class, 'update'])
+        ->whereNumber('user')
+        ->name('users.update');
+    Route::delete('/users/{user}', [UserController::class, 'destroy'])
+        ->whereNumber('user')
+        ->name('users.destroy');
 
     // 🗂 Categories
     Route::resource('categories', CategoryController::class)->except(['show']);
 
-    // 🎫 Tickets
+    // 🎫 Tickets (index & show) + numeric guard
     Route::get('/tickets', [AdminTicketController::class, 'index'])->name('tickets.index');
-    Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])->name('tickets.show');
+    Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])
+        ->whereNumber('ticket')
+        ->name('tickets.show');
 });
 
 /*
@@ -70,11 +80,20 @@ Route::middleware(['auth', CheckRole::class . ':user'])
     ->name('user.')
     ->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'user'])->name('dashboard');
+
+        // ⚠️ URUTAN PENTING: index & create HARUS di atas show
         Route::get('/tickets', [PublicTicketController::class, 'index'])->name('tickets.index');
         Route::get('/tickets/create', [PublicTicketController::class, 'create'])->name('tickets.create');
         Route::post('/tickets', [PublicTicketController::class, 'store'])->name('tickets.store');
+
+        // show dibatasi hanya angka supaya 'create' tidak tertangkap sebagai {ticket}
+        Route::get('/tickets/{ticket}', [PublicTicketController::class, 'show'])
+            ->whereNumber('ticket')
+            ->name('tickets.show');
+
+        // API categories tree (untuk dropdown kategori di form)
         Route::get('/api/categories/tree', [CategoryController::class, 'tree'])
-        ->name('categories.tree');
+            ->name('categories.tree');
     });
 
 /*
@@ -87,11 +106,21 @@ Route::middleware(['auth', CheckRole::class . ':helpdesk_agent'])
     ->name('agent.')
     ->group(function () {
         Route::get('/dashboard', [AgentDashboardController::class, 'index'])->name('dashboard');
+
+        // letakkan rute 'manual' sebelum {ticket} untuk menghindari bentrok
         Route::get('/tickets', [AgentTicketController::class, 'index'])->name('tickets.index');
         Route::get('/tickets/manual', [AgentTicketController::class, 'manualList'])->name('tickets.manual');
-        Route::get('/tickets/{ticket}', [AgentTicketController::class, 'show'])->name('tickets.show');
-        Route::get('/tickets/{ticket}/manual-assign', [AgentTicketController::class, 'manualAssign'])->name('tickets.manual-assign');
-        Route::post('/tickets/{ticket}/assign', [AgentTicketController::class, 'storeAssign'])->name('tickets.assign');
+        Route::get('/tickets/{ticket}/manual-assign', [AgentTicketController::class, 'manualAssign'])
+            ->whereNumber('ticket')
+            ->name('tickets.manual-assign');
+
+        Route::get('/tickets/{ticket}', [AgentTicketController::class, 'show'])
+            ->whereNumber('ticket')
+            ->name('tickets.show');
+
+        Route::post('/tickets/{ticket}/assign', [AgentTicketController::class, 'storeAssign'])
+            ->whereNumber('ticket')
+            ->name('tickets.assign');
     });
 
 /*
@@ -104,8 +133,17 @@ Route::middleware(['auth', CheckRole::class . ':it_support'])
     ->name('technician.')
     ->group(function () {
         Route::get('/dashboard', [TechnicianDashboardController::class, 'index'])->name('dashboard');
+
         Route::get('/tickets', [TechnicianTicketController::class, 'index'])->name('tickets.index');
-        Route::get('/tickets/{ticket}', [TechnicianTicketController::class, 'show'])->name('tickets.show');
-        Route::put('/tickets/{ticket}', [TechnicianTicketController::class, 'update'])->name('tickets.update');
-        Route::post('/tickets/{ticket}/reply', [TechnicianTicketController::class, 'reply'])->name('tickets.reply');
+        Route::get('/tickets/{ticket}', [TechnicianTicketController::class, 'show'])
+            ->whereNumber('ticket')
+            ->name('tickets.show');
+
+        Route::put('/tickets/{ticket}', [TechnicianTicketController::class, 'update'])
+            ->whereNumber('ticket')
+            ->name('tickets.update');
+
+        Route::post('/tickets/{ticket}/reply', [TechnicianTicketController::class, 'reply'])
+            ->whereNumber('ticket')
+            ->name('tickets.reply');
     });

@@ -14,23 +14,23 @@ class TechnicianDashboardController extends Controller
         $today = now()->toDateString();
         $weekStart = now()->startOfWeek();
 
-        $ticketsAssignedToday = Ticket::where('assignee_id', $user->id)
+        $ticketsAssignedToday = Ticket::where('assigned_to', $user->id)
             ->whereDate('created_at', $today)
             ->count();
 
-        $ticketsAssignedWeek = Ticket::where('assignee_id', $user->id)
+        $ticketsAssignedWeek = Ticket::where('assigned_to', $user->id)
             ->whereBetween('created_at', [$weekStart, now()])
             ->count();
 
-        $ticketsResolved = Ticket::where('assignee_id', $user->id)
-            ->where('status', 'Selesai')
+        $ticketsResolved = Ticket::where('assigned_to', $user->id)
+            ->where('status', 'resolved') // gunakan status konsisten
             ->count();
 
-        $pendingTickets = Ticket::where('assignee_id', $user->id)
-            ->where('status', '!=', 'Selesai')
+        $pendingTickets = Ticket::where('assigned_to', $user->id)
+            ->where('status', '!=', 'resolved')
             ->count();
 
-        $slaBreaches = Ticket::where('assignee_id', $user->id)
+        $slaBreaches = Ticket::where('assigned_to', $user->id)
             ->where('is_sla_breached', true)
             ->count();
 

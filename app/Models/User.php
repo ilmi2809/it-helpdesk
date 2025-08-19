@@ -52,4 +52,17 @@ class User extends Authenticatable
         return $this->belongsToMany(Category::class, 'category_technician', 'technician_id', 'category_id');
     }
 
+    public function categories()
+    {
+        return $this->belongsToMany(Category::class, 'category_user', 'user_id', 'category_id');
+    }
+
+
+    // kalau kamu pakai kolom role di users
+    public function scopeTechnicians($query)
+    {
+        return $query->where('role', 'it_support'); // sesuaikan dengan sistem role kamu
+    }
+
+
 }
