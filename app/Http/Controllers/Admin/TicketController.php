@@ -17,17 +17,14 @@ class TicketController extends Controller
     {
         $query = Ticket::with('user');
 
-        // Filter berdasarkan status
         if ($request->has('status') && $request->status !== 'all') {
             $query->where('status', $request->status);
         }
 
-        // Filter berdasarkan prioritas
         if ($request->filled('priority')) {
             $query->where('priority', $request->priority);
         }
 
-        // Filter berdasarkan pencarian
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
                 $q->where('title', 'ILIKE', '%' . $request->search . '%')
@@ -35,7 +32,6 @@ class TicketController extends Controller
             });
         }
 
-        // Filter minggu ini
         if ($request->time === 'this_week') {
             $query->whereBetween('created_at', [now()->startOfWeek(), now()->endOfWeek()]);
         }
@@ -80,7 +76,7 @@ class TicketController extends Controller
             'status'        => 'new',
         ]);
 
-        // Upload lampiran jika ada
+
         if ($request->hasFile('attachment')) {
             foreach ($request->file('attachment') as $file) {
                 $path = $file->store('attachments');

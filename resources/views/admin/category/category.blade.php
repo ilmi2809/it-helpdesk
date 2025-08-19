@@ -87,7 +87,7 @@
                           <td>{{ $child->name }}</td>
                           <td>{{ $child->description }}</td>
                           <td>
-                            <a href="{{ route('admin.categories.edit', $child) }}" class="btn btn-warning btn-sm">Edit</a>
+                            <a href="{{ route('admin.categories.edit', $child) }}" class="btn btn-warning btn-sm text-white">Edit</a>
                             <form method="POST" action="{{ route('admin.categories.destroy', $child) }}" class="d-inline">
                               @csrf @method('DELETE')
                               <button class="btn btn-danger btn-sm"
@@ -98,27 +98,6 @@
                       @empty
                         <tr><td colspan="4" class="text-muted">Belum ada sub‑category.</td></tr>
                       @endforelse
-
-                      {{-- QUICK CREATE SUB‑CATEGORY --}}
-                      <tr class="table-light">
-                        <td>#</td>
-                        <td colspan="3">
-                          <form method="POST" action="{{ route('admin.categories.store') }}" class="row g-2">
-                            @csrf
-                            <input type="hidden" name="parent_id" value="{{ $parent->id }}">
-                            <div class="col-md-4">
-                              <input name="name" class="form-control" placeholder="Nama sub‑category" required>
-                            </div>
-                            <div class="col-md-6">
-                              <input name="description" class="form-control" placeholder="Deskripsi (opsional)">
-                            </div>
-                            <div class="col-md-2">
-                              <button class="btn btn-danger w-100">Tambah</button>
-                            </div>
-                          </form>
-                        </td>
-                      </tr>
-
                     </tbody>
                   </table>
                 </div>

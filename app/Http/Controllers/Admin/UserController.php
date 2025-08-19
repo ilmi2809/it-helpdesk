@@ -4,9 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Models\Category;
-use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
@@ -16,27 +17,42 @@ class UserController extends Controller
         $otherUsers  = User::where('role', '!=', 'it_support')->get();
         $categories  = Category::all();
 
-        return view('admin.users.users', compact('technicians', 'otherUsers', 'categories'));
+        // kirim parent untuk form create jika form ada di halaman index
+        $parentCategories = Category::whereNull('parent_id')
+            ->orderBy('order')->orderBy('name')
+            ->get(['id','name']);
+
+        return view('admin.users.users', compact('technicians', 'otherUsers', 'categories', 'parentCategories'));
     }
 
     public function create()
     {
+        $parentCategories = Category::whereNull('parent_id')
+            ->orderBy('order')->orderBy('name')
+            ->get(['id','name']);
+
         $categories = Category::all();
-        return view('admin.users.create', compact('categories'));
+
+        return view('admin.users.create', [
+            'categories'       => $categories,
+            'parentCategories' => $parentCategories,
+        ]);
     }
 
     public function store(Request $request)
     {
         $request->validate([
-            'name'         => 'required|string|max:255',
-            'email'        => 'required|email|unique:users,email',
-            'password'     => 'required|string|min:6',
-            'role'         => 'required|in:user,admin,helpdesk_agent,technician,it_support',
-            'categories'   => 'nullable|array',
-            'categories.*' => 'exists:categories,id',
+            'name'         => ['required','string','max:255'],
+            'email'        => ['required','email','unique:users,email'],
+            'password'     => ['required','string','min:6'],
+            'role'         => ['required','in:user,admin,helpdesk_agent,technician,it_support'],
+            'categories'   => ['nullable','array'],
+            'categories.*' => [
+                // hanya parent category yang valid
+                Rule::exists('categories','id')->where(fn($q) => $q->whereNull('parent_id')),
+            ],
         ]);
 
-        // Map 'technician' to 'it_support' before saving
         $role = $request->role === 'technician' ? 'it_support' : $request->role;
 
         $user = User::create([
@@ -46,8 +62,8 @@ class UserController extends Controller
             'password' => Hash::make($request->password),
         ]);
 
-        if ($role === 'it_support' && $request->has('categories')) {
-            $user->handledCategories()->sync($request->categories);
+        if ($role === 'it_support') {
+            $user->handledCategories()->sync($request->input('categories', []));
         }
 
         return redirect()->route('admin.users.index')->with('success', 'User created successfully.');
@@ -58,20 +74,27 @@ class UserController extends Controller
         $categories = Category::all();
         $selectedCategories = $user->handledCategories->pluck('id')->toArray();
 
-        return view('admin.users.edit', compact('user', 'categories', 'selectedCategories'));
+        // parent untuk panel category di edit
+        $parentCategories = Category::whereNull('parent_id')
+            ->orderBy('order')->orderBy('name')
+            ->get(['id','name']);
+
+        return view('admin.users.edit', compact('user', 'categories', 'selectedCategories', 'parentCategories'));
     }
 
     public function update(Request $request, User $user)
     {
         $request->validate([
-            'name'         => 'required|string|max:255',
-            'email'        => 'required|email|unique:users,email,' . $user->id,
-            'role'         => 'required|in:user,admin,helpdesk_agent,technician,it_support',
-            'categories'   => 'nullable|array',
-            'categories.*' => 'exists:categories,id',
+            'name'         => ['required','string','max:255'],
+            'email'        => ['required','email','unique:users,email,' . $user->id],
+            'role'         => ['required','in:user,admin,helpdesk_agent,technician,it_support'],
+            'categories'   => ['nullable','array'],
+            'categories.*' => [
+                // hanya parent category yang valid
+                Rule::exists('categories','id')->where(fn($q) => $q->whereNull('parent_id')),
+            ],
         ]);
 
-        // Map 'technician' to 'it_support' before updating
         $role = $request->role === 'technician' ? 'it_support' : $request->role;
 
         $user->update([
@@ -81,7 +104,7 @@ class UserController extends Controller
         ]);
 
         if ($role === 'it_support') {
-            $user->handledCategories()->sync($request->categories ?? []);
+            $user->handledCategories()->sync($request->input('categories', []));
         } else {
             $user->handledCategories()->detach();
         }

@@ -17,11 +17,16 @@ class CategoryController extends Controller
     public function index()
     {
         $parents = Category::with(['children' => fn($q) => $q->orderBy('order')->orderBy('name')])
-            ->whereNull('parent_id')
-            ->orderBy('order')->orderBy('name')
-            ->paginate(20);
+        ->whereNull('parent_id')
+        ->orderBy('order')->orderBy('name')
+        ->paginate(20);
 
-        return view('admin.category.category', compact('parents'));
+        // untuk dropdown "Pilih Category" di panel kanan
+        $parentOptions = Category::whereNull('parent_id')
+            ->orderBy('order')->orderBy('name')
+            ->get(['id','name']);
+
+        return view('admin.category.category', compact('parents', 'parentOptions'));
     }
 
     /**

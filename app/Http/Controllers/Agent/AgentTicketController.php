@@ -53,10 +53,9 @@ class AgentTicketController extends Controller
         ]);
 
         $ticket->assignee_id = $request->technician_id;
-        $ticket->status = 'On-Going'; // Optional: ubah status
+        $ticket->status = 'On-Going';
         $ticket->save();
 
-        // Tambahkan log assign (jika ada model TicketLog)
         $ticket->logs()->create([
             'status' => 'Assigned by Agent',
             'user_id' => auth()->id(),

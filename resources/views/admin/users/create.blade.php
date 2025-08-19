@@ -5,64 +5,63 @@
         @csrf
 
         {{-- Name --}}
-        <div>
-            <label class="block text-sm font-medium text-gray-700">Name</label>
-            <input type="text" name="name" placeholder="Masukkan Nama"
-                   class="mt-1 w-full border border-gray-300 px-4 py-2 rounded-md focus:ring focus:ring-red-100 focus:border-red-400"
-                   required>
+        <div class="mb-3">
+            <label class="form-label">Name</label>
+            <input type="text" name="name" class="form-control" value="{{ old('name') }}" required>
+            @error('name')<div class="text-danger small">{{ $message }}</div>@enderror
         </div>
 
         {{-- Email --}}
-        <div>
-            <label class="block text-sm font-medium text-gray-700">User Email</label>
-            <input type="email" name="email" placeholder="Masukkan Email"
-                   class="mt-1 w-full border border-gray-300 px-4 py-2 rounded-md focus:ring focus:ring-red-100 focus:border-red-400"
-                   required>
+        <div class="mb-3">
+            <label class="form-label">User Email</label>
+            <input type="email" name="email" class="form-control" value="{{ old('email') }}" required>
+            @error('email')<div class="text-danger small">{{ $message }}</div>@enderror
         </div>
 
         {{-- Password --}}
-        <div>
-            <label class="block text-sm font-medium text-gray-700">Password</label>
-            <input type="password" name="password" placeholder="Masukkan Password"
-                   class="mt-1 w-full border border-gray-300 px-4 py-2 rounded-md focus:ring focus:ring-red-100 focus:border-red-400"
-                   required>
+        <div class="mb-3">
+            <label class="form-label">Password</label>
+            <input type="password" name="password" class="form-control" required>
+            @error('password')<div class="text-danger small">{{ $message }}</div>@enderror
         </div>
 
         {{-- Role --}}
-        <div>
-            <label class="block text-sm font-medium text-gray-700">Role</label>
-            <select name="role" id="role-select"
-                    class="mt-1 w-full border border-gray-300 px-4 py-2 rounded-md focus:ring focus:ring-red-100 focus:border-red-400"
-                    required>
-                <option disabled selected>Pilih Role</option>
-                <option value="user">User</option>
-                <option value="admin">Admin</option>
-                <option value="it_support">Technician</option>
-                <option value="helpdesk_agent">Helpdesk Agent</option>
+        <div class="mb-3">
+            <label class="form-label">Role</label>
+            <select name="role" id="roleSelect" class="form-select" required>
+            <option value="user"            @selected(old('role')==='user')>User</option>
+            <option value="helpdesk_agent"  @selected(old('role')==='helpdesk_agent')>Helpdesk Agent</option>
+            <option value="it_support"      @selected(old('role')==='it_support')>Technician</option>
+            <option value="admin"           @selected(old('role')==='admin')>Admin</option>
             </select>
+            @error('role')<div class="text-danger small">{{ $message }}</div>@enderror
         </div>
 
-        {{-- Category: Tampil jika role = it_support --}}
-        <div id="category-select-wrapper" class="hidden">
-        <label class="block text-sm font-medium text-gray-700 mb-2">Category</label>
-        <div class="space-y-2 max-h-48 overflow-auto border border-gray-300 rounded-md p-3">
-            @foreach($categories as $category)
-                <div class="flex items-center">
-                    <input 
-                        type="checkbox" 
-                        name="categories[]" 
-                        value="{{ $category->id }}" 
-                        id="category-{{ $category->id }}"
-                        class="h-4 w-4 text-red-600 focus:ring-red-500 border-gray-300 rounded"
-                    >
-                    <label for="category-{{ $category->id }}" class="ml-2 block text-gray-700 text-sm">
-                        {{ $category->name }}
-                    </label>
+        {{-- Category (parent only, shown only for Technician/It_support) --}}
+        <div id="categoryBox" class="mb-3" style="display:none">
+            <label class="form-label">Category</label>
+
+            <div class="border rounded p-2" style="max-height:260px; overflow:auto">
+            @foreach(($parentCategories ?? collect()) as $cat)
+                <div class="form-check">
+                <input class="form-check-input" type="checkbox"
+                        name="categories[]"
+                        id="cat{{ $cat->id }}"
+                        value="{{ $cat->id }}"
+                        @checked(collect(old('categories', []))->contains($cat->id))>
+                <label class="form-check-label" for="cat{{ $cat->id }}">{{ $cat->name }}</label>
                 </div>
             @endforeach
+            @if(($parentCategories ?? collect())->isEmpty())
+                <div class="text-muted small">(Belum ada parent category)</div>
+            @endif
+            </div>
+            <div class="form-text">
+            * Khusus Technician / IT Support, pilih <b>kategori induk</b> yang ditangani.
+            </div>
+            @error('categories')<div class="text-danger small">{{ $message }}</div>@enderror
+            @error('categories.*')<div class="text-danger small">{{ $message }}</div>@enderror
         </div>
-        <p class="text-xs text-gray-500 mt-1">* Khusus untuk Technician / IT Support, pilih kategori yang bisa ditangani.</p>
-    </div>
 
 
         {{-- Submit --}}
@@ -76,21 +75,27 @@
 </div>
 
 {{-- Script untuk toggle category --}}
+@push('scripts')
 <script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const roleSelect = document.getElementById('role-select');
-        const categoryWrapper = document.getElementById('category-select-wrapper');
+document.addEventListener('DOMContentLoaded', function(){
+  const roleSelect  = document.getElementById('roleSelect');
+  const categoryBox = document.getElementById('categoryBox');
 
-        const toggleCategory = () => {
-            const role = roleSelect.value;
-            if (role === 'it_support') {
-                categoryWrapper.classList.remove('hidden');
-            } else {
-                categoryWrapper.classList.add('hidden');
-            }
-        };
+  function isTech(role){
+    const v = (role || '').toLowerCase();
+    return v === 'it_support' || v === 'technician';
+  }
 
-        roleSelect.addEventListener('change', toggleCategory);
-        toggleCategory(); // run saat page load
-    });
+  function syncVisibility(){
+    const show = isTech(roleSelect.value);
+    categoryBox.style.display = show ? '' : 'none';
+    if(!show){
+      document.querySelectorAll('input[name="categories[]"]').forEach(el => el.checked = false);
+    }
+  }
+
+  roleSelect.addEventListener('change', syncVisibility);
+  syncVisibility(); // initial
+});
 </script>
+@endpush
