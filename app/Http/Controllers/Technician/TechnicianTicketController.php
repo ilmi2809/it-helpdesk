@@ -12,7 +12,7 @@ class TechnicianTicketController extends Controller
 {
     public function index()
     {
-        $tickets = Ticket::where('assigned_to', Auth::id())->latest()->get();
+        $tickets = Ticket::where('assignee_id', Auth::id())->latest()->get();
         return view('technician.tickets.index', compact('tickets'));
     }
 

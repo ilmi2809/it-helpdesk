@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use App\Models\Category;
 use App\Models\Ticket;
@@ -50,7 +51,27 @@ class DashboardController extends Controller
             : 0;
 
         // Data per kategori
-        $categoryData = Category::withCount('tickets')->get();
+        $since7d = now()->subDays(7)->startOfDay();
+
+        $parentCategoryStats = DB::table('categories as p')
+        ->whereNull('p.parent_id') // hanya parent
+        // gabungkan parent dengan child (atau dirinya sendiri jika tidak punya child)
+        ->leftJoin('categories as c', function ($join) {
+            $join->on('c.parent_id', '=', 'p.id')
+                 ->orWhereColumn('c.id', 'p.id');
+        })
+        // gabungkan tiket via child/parent di atas + filter tanggal DI DALAM join
+        ->leftJoin('tickets as t', function ($join) use ($since7d) {
+            $join->on('t.category_id', '=', 'c.id')
+                 ->whereDate('t.created_at', '>=', $since7d);
+        })
+        ->groupBy('p.id', 'p.name')
+        ->selectRaw('p.id as parent_id, p.name as parent_name, COUNT(t.id) as total')
+        ->orderByDesc('total')   // urutkan dari yang terbanyak; parent tanpa tiket = 0 tetap ikut
+        ->get();
+
+        $maxParentTotal = $parentCategoryStats->max('total') ?: 0;
+        $sumParentTotal = $parentCategoryStats->sum('total'); // kalau perlu menampilkan "X Total"
 
         // Dummy SLA metric (jika belum ada hitungan dinamis)
         $slaRate = 95;
@@ -64,7 +85,9 @@ class DashboardController extends Controller
             'openTickets',
             'resolvedTickets',
             'slaBreached',
-            'categoryData',
+            'parentCategoryStats',
+            'maxParentTotal',
+            'sumParentTotal',
             'slaRate',
             'compliant',
             'nonCompliant',
@@ -83,9 +106,7 @@ class DashboardController extends Controller
 
         $totalTickets = Ticket::where('user_id', $user->id)->count();
 
-        $totalAssigned = Ticket::where('user_id', $user->id)
-            ->whereNotNull('assignee_id')
-            ->count();
+        $totalAssigned = Ticket::where('user_id', $user->id)->whereNotNull('assignee_id')->count();
 
         $tickets = Ticket::where('user_id', $user->id)
             ->with(['assignee'])

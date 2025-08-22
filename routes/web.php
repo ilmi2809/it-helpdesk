@@ -113,11 +113,9 @@ Route::middleware(['auth', CheckRole::class . ':helpdesk_agent'])
         Route::get('/tickets/{ticket}/manual-assign', [AgentTicketController::class, 'manualAssign'])
             ->whereNumber('ticket')
             ->name('tickets.manual-assign');
-
         Route::get('/tickets/{ticket}', [AgentTicketController::class, 'show'])
             ->whereNumber('ticket')
             ->name('tickets.show');
-
         Route::post('/tickets/{ticket}/assign', [AgentTicketController::class, 'storeAssign'])
             ->whereNumber('ticket')
             ->name('tickets.assign');

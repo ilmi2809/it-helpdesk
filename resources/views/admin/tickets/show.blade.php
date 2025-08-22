@@ -31,7 +31,7 @@
             </div>
             <div>
                 <p class="text-gray-500">Kategori</p>
-                <p class="font-semibold">{{ $ticket->category->name ?? '-' }}</p>
+                <p class="font-semibold">{{ $ticket->category?->full_name ?? '—' }}</p>
             </div>
             <div>
                 <p class="text-gray-500">Lokasi</p>

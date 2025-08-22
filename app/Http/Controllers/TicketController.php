@@ -13,7 +13,7 @@ class TicketController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Ticket::with(['user', 'technician']);
+        $query = Ticket::with(['user', 'assignee']);
 
         if ($request->has('status') && $request->status !== 'all') {
             $query->where('status', $request->status);
@@ -78,11 +78,10 @@ class TicketController extends Controller
 
         if ($candidateIds->isNotEmpty()) {
             $activeStatuses = ['new', 'on_going'];
-            $load = Ticket::select('assigned_to', DB::raw('COUNT(*) as cnt'))
-                ->whereIn('status', $activeStatuses)
-                ->whereIn('assigned_to', $candidateIds)
-                ->groupBy('assigned_to')
-                ->pluck('cnt', 'assigned_to');
+            $load = Ticket::select('assignee_id', DB::raw('COUNT(*) as cnt'))
+                 ->whereIn('assignee_id', $candidateIds)
+                 ->groupBy('assignee_id')
+                 ->pluck('cnt', 'assignee_id');
 
             $minLoad = $load->isNotEmpty() ? min($load->values()->all()) : 0;
 
@@ -101,7 +100,7 @@ class TicketController extends Controller
         $ticket = Ticket::create([
             'ticket_number' => 'TCK-' . now()->format('YmdHis'),
             'user_id'       => auth()->id(),
-            'assigned_to'   => $assignedTechnician,
+            'assignee_id'   => $assignedTechnician,
             'category_id'   => $request->category_id,
             'title'         => $request->title,
             'description'   => $request->description,

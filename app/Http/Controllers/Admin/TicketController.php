@@ -94,7 +94,7 @@ class TicketController extends Controller
     {
         $ticket->load([
             'user',
-            'category',
+            'category.parent',
             'department.directorate',
             'logs.user',
             'attachments',

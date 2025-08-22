@@ -1,6 +1,31 @@
 @extends('layouts.app')
 
 @section('content')
+<style>
+    .cat-vscroll{
+      max-height: 7rem;      /* atur tinggi yang kamu mau: 5–10rem */
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      scroll-behavior: smooth;
+      padding-right: .25rem;   /* ruang buat scrollbar */
+    }
+    .cat-vscroll::-webkit-scrollbar{ width: 8px; }
+    .cat-vscroll::-webkit-scrollbar-thumb{
+      background: rgba(0,0,0,.25); border-radius: 9999px;
+    }
+    .cat-vscroll:hover::-webkit-scrollbar-thumb{ background: rgba(0,0,0,.4); }
+
+    .cat-chip{
+      display:block;                 /* biar tiap kategori turun baris */
+      margin-bottom:.25rem;
+      padding:.15rem .5rem;
+      border-radius:9999px;
+      font-size:.75rem; line-height:1rem;
+      white-space: nowrap;           /* kalau nama panjang, tetap rapi */
+      text-overflow: ellipsis; overflow:hidden;
+    }
+</style>
 <div class="p-1">
     <h1 class="text-2xl font-bold text-gray-800 mb-6">Manage User</h1>
     <div class="flex flex-col lg:flex-row gap-6">
@@ -41,14 +66,16 @@
                                     <td class="px-4 py-2">{{ $user->email }}</td>
                                     <td class="px-4 py-2 capitalize">{{ $user->role }}</td>
                                     <td class="px-4 py-2">
-                                        @if($user->handledCategories->isNotEmpty())
-                                            @foreach ($user->handledCategories as $category)
-                                                <span>{{ $category->name }}</span>@if (!$loop->last), @endif
-                                            @endforeach
+                                        @if($user->categories->isEmpty())
+                                          <span class="text-gray-400">-</span>
                                         @else
-                                            -
+                                          <div class="max-h-12 overflow-y-auto pr-1">
+                                            @foreach($user->categories as $cat)
+                                              <span class="cat-chip" title="{{ $cat->name }}">{{ Str::upper($cat->name) }}</span>
+                                            @endforeach
+                                          </div>
                                         @endif
-                                    </td>
+                                      </td>
                                     <td class="px-4 py-2">
                                         <a href="{{ route('admin.users.edit', $user) }}"
                                            class="bg-yellow-400 hover:bg-yellow-500 text-white px-3 py-1 rounded-md transition">Edit</a>

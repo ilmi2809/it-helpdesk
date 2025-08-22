@@ -19,8 +19,11 @@ class AgentTicketController extends Controller
     {
         $ticket->load(['user', 'category', 'assignee', 'logs', 'attachments']);
 
-        $technicians = User::where('role', 'technician')
-            ->get()
+        $technicians = User::technicians()
+            ->whereHas('categories', function ($q) use ($ticket) {
+             $q->where('categories.id', $ticket->category_id);
+             })
+             ->get()
             ->map(function ($tech) {
                 $tech->available_in = 'Available in ' . rand(10, 240) . ' minutes'; // Simulasi
                 return $tech;
@@ -30,6 +33,20 @@ class AgentTicketController extends Controller
         return view('agent.tickets.show', compact('ticket', 'technicians'));
     }
 
+    public function assign(Request $request, Ticket $ticket)
+    {
+        $request->validate([
+            'assignee_id' => 'required|exists:users,id',
+        ]);
+
+        $ticket->update([
+            'assignee_id' => $request->assignee_id,
+        ]);
+
+        return redirect()
+            ->route('agent.tickets.show', $ticket->id)
+            ->with('success', 'Technician has been successfully assigned.');
+    }
 
     public function manualAssign(Ticket $ticket)
     {
@@ -49,17 +66,21 @@ class AgentTicketController extends Controller
     public function storeAssign(Request $request, Ticket $ticket)
     {
         $request->validate([
-            'technician_id' => 'required|exists:users,id',
+            'assignee_id' => 'required|exists:users,id',
         ]);
 
-        $ticket->assignee_id = $request->technician_id;
-        $ticket->status = 'On-Going';
-        $ticket->save();
+        $ticket->update([
+            'assignee_id' => $request->assignee_id,
+        ]);
 
         $ticket->logs()->create([
             'status' => 'Assigned by Agent',
             'user_id' => auth()->id(),
         ]);
+
+        $ticket->assignee_id = $request->assignee_id;
+        $ticket->status = 'On-Going';
+        $ticket->save();
 
         return redirect()->route('agent.tickets.show', $ticket->id)
             ->with('success', 'Technician has been successfully assigned.');

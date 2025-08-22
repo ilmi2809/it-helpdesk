@@ -59,9 +59,9 @@ class User extends Authenticatable
 
 
     // kalau kamu pakai kolom role di users
-    public function scopeTechnicians($query)
+    public function scopeTechnicians($q)
     {
-        return $query->where('role', 'it_support'); // sesuaikan dengan sistem role kamu
+        return $q->whereIn('role', ['it_support','technician']);
     }
 
 

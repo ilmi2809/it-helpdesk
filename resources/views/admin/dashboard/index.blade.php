@@ -24,19 +24,21 @@
             <div class="text-xl font-bold text-gray-700 mb-6">{{ $weeklyTicketTotal }} Total</div>
 
             <div class="space-y-4 max-h-[300px] overflow-y-auto pr-2">
-                @foreach ($categoryData as $category)
-                    <div class="space-y-1">
-                        <div class="flex justify-between text-sm font-medium text-gray-700">
-                            <span>{{ $category->name }}</span>
-                            <span>{{ $category->tickets_count }}</span>
-                        </div>
-                        <div class="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
-                            <div class="h-full bg-gradient-to-r from-red-500 to-red-400 rounded-full transition-all duration-300"
-                                 style="width: {{ $weeklyTicketTotal ? min(100, ($category->tickets_count / $weeklyTicketTotal) * 100) : 0 }}%">
-                            </div>
+                @forelse($parentCategoryStats as $row)
+                    <div>
+                    <div class="flex items-center justify-between text-sm">
+                        <span class="truncate">{{ $row->parent_name }}</span>
+                        <span class="ml-2 font-medium">{{ $row->total }}</span>
+                    </div>
+                    <div class="h-2 bg-gray-200 rounded">
+                        <div class="h-2 rounded bg-red-500"
+                            style="width: {{ $maxParentTotal ? round(($row->total / $maxParentTotal) * 100, 2) : 0 }}%">
                         </div>
                     </div>
-                @endforeach
+                    </div>
+                @empty
+                    <p class="text-sm text-gray-500">No data.</p>
+                @endforelse
             </div>
         </div>
 

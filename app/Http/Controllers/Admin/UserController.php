@@ -71,42 +71,47 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
-        $categories = Category::all();
-        $selectedCategories = $user->handledCategories->pluck('id')->toArray();
+        $categories = Category::whereNull('parent_id')
+           ->orderBy('name')
+           ->get(['id','name']);
+        $selectedCategoryIds = $user->categories()
+           ->whereNull('categories.parent_id')
+           ->pluck('categories.id')
+           ->toArray();
 
         // parent untuk panel category di edit
         $parentCategories = Category::whereNull('parent_id')
             ->orderBy('order')->orderBy('name')
             ->get(['id','name']);
 
-        return view('admin.users.edit', compact('user', 'categories', 'selectedCategories', 'parentCategories'));
+        return view('admin.users.edit', compact('user','categories','selectedCategoryIds'));
     }
 
     public function update(Request $request, User $user)
     {
-        $request->validate([
-            'name'         => ['required','string','max:255'],
-            'email'        => ['required','email','unique:users,email,' . $user->id],
-            'role'         => ['required','in:user,admin,helpdesk_agent,technician,it_support'],
-            'categories'   => ['nullable','array'],
+        $data = $request->validate([
+            'name'        => ['required','string','max:255'],
+            'email'       => ['required','email', Rule::unique('users','email')->ignore($user->id)],
+            'role'        => ['required', Rule::in(['admin','helpdesk_agent','it_support','user'])],
+            'categories'   => ['array'],
             'categories.*' => [
-                // hanya parent category yang valid
+                'integer',
                 Rule::exists('categories','id')->where(fn($q) => $q->whereNull('parent_id')),
             ],
-        ]);
+          ]);
 
         $role = $request->role === 'technician' ? 'it_support' : $request->role;
 
         $user->update([
-            'name'  => $request->name,
-            'email' => $request->email,
-            'role'  => $role,
+            'name'  => $data['name'],
+            'email' => $data['email'],
+            'role'  => $data['role'],
         ]);
 
-        if ($role === 'it_support') {
-            $user->handledCategories()->sync($request->input('categories', []));
+        if ($data['role'] === 'it_support') {
+            $user->categories()->sync($data['categories'] ?? []);
         } else {
-            $user->handledCategories()->detach();
+            $user->categories()->detach();
         }
 
         return redirect()->route('admin.users.index')->with('success', 'User updated successfully.');
