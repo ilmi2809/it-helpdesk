@@ -10,29 +10,17 @@ class TechnicianDashboardController extends Controller
 {
     public function index()
     {
-        $user = Auth::user();
-        $today = now()->toDateString();
+        $userId    = Auth::id();
+        $today     = now()->toDateString();
         $weekStart = now()->startOfWeek();
 
-        $ticketsAssignedToday = Ticket::where('assignee_id', $user->id)
-            ->whereDate('created_at', $today)
-            ->count();
+        $base = Ticket::where('assignee_id', $userId);
 
-        $ticketsAssignedWeek = Ticket::where('assignee_id', $user->id)
-            ->whereBetween('created_at', [$weekStart, now()])
-            ->count();
-
-        $ticketsResolved = Ticket::where('assignee_id', $user->id)
-            ->where('status', 'resolved')
-            ->count();
-
-        $pendingTickets = Ticket::where('assignee_id', $user->id)
-            ->where('status', '!=', 'resolved')
-            ->count();
-
-        $slaBreaches = Ticket::where('assignee_id', $user->id)
-            ->where('is_sla_breached', true)
-            ->count();
+        $ticketsAssignedToday = (clone $base)->whereDate('created_at', $today)->count();
+        $ticketsAssignedWeek  = (clone $base)->whereBetween('created_at', [$weekStart, now()])->count();
+        $ticketsResolved      = (clone $base)->where('status', 'resolved')->count();
+        $pendingTickets       = (clone $base)->where('status', '!=', 'resolved')->count();
+        $slaBreaches          = (clone $base)->where('is_sla_breached', true)->count();
 
         return view('technician.dashboard', compact(
             'ticketsAssignedToday',

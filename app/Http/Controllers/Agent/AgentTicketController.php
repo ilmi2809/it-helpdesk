@@ -6,90 +6,145 @@ use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class AgentTicketController extends Controller
 {
     public function index()
     {
-        $tickets = Ticket::latest()->paginate(10);
+        $tickets = Ticket::with(['user:id,name', 'category:id,name', 'assignee:id,name'])
+            ->latest()
+            ->paginate(10);
+
         return view('agent.tickets.index', compact('tickets'));
     }
 
     public function show(Ticket $ticket)
     {
-        $ticket->load(['user', 'category', 'assignee', 'logs', 'attachments']);
+        $ticket->load(['user:id,name', 'category:id,name', 'assignee:id,name', 'logs.user:id,name', 'attachments']);
 
+        // Kandidat teknisi: yang menangani kategori ticket
         $technicians = User::technicians()
-            ->whereHas('categories', function ($q) use ($ticket) {
-             $q->where('categories.id', $ticket->category_id);
-             })
-             ->get()
-            ->map(function ($tech) {
-                $tech->available_in = 'Available in ' . rand(10, 240) . ' minutes'; // Simulasi
+            ->whereHas('categories', fn ($q) => $q->where('categories.id', $ticket->category_id))
+            ->orderBy('name')
+            ->get(['id','name']);
+
+        // Fallback: jika kosong, ambil semua teknisi
+        if ($technicians->isEmpty()) {
+            $technicians = User::technicians()->orderBy('name')->get(['id','name']);
+        }
+
+        // Tambahkan metrik ketersediaan (angka menit + label), urut dari yang tercepat
+        $technicians = $technicians->map(function ($tech) {
+                $minutes = rand(10, 240); // TODO: ganti dengan real logic
+                $tech->available_minutes = $minutes;
+                $tech->available_in      = "Available in {$minutes} minutes";
                 return $tech;
             })
-            ->sortBy('available_in');
+            ->sortBy('available_minutes')
+            ->values();
 
         return view('agent.tickets.show', compact('ticket', 'technicians'));
     }
 
-    public function assign(Request $request, Ticket $ticket)
+    public function manualAssign(Ticket $ticket)
     {
-        $request->validate([
-            'assignee_id' => 'required|exists:users,id',
+        $ticket->load('category:id,name');
+
+        $technicians = User::technicians()
+            ->when($ticket->category_id, function ($q) use ($ticket) {
+                $q->whereHas('categories', fn ($c) => $c->where('categories.id', $ticket->category_id));
+            })
+            ->orderBy('name')
+            ->get(['id','name'])
+            ->map(function ($tech) {
+                $m = rand(10, 120);
+                $tech->available_minutes = $m;
+                $tech->available_in      = "Available in {$m} minutes";
+                return $tech;
+            })
+            ->sortBy('available_minutes')
+            ->values();
+
+        return view('agent.tickets.manual-assign', compact('ticket', 'technicians'));
+    }
+
+    /**
+     * Simpan penugasan (boleh assign atau unassign).
+     * Jangan kirim status string bebas—pakai nilai valid: new/on_going/resolved/cancelled
+     */
+    public function storeAssign(Request $request, Ticket $ticket)
+    {
+        $data = $request->validate([
+            'assignee_id' => ['nullable','exists:users,id'], // nullable => unassign OK
+            'status'      => ['nullable','string'],          // opsional; akan dinormalisasi
+            'note'        => ['nullable','string','max:2000'],
         ]);
 
+        // Normalisasi status (jika diisi)
+        if (!empty($data['status'])) {
+            $normalized = Str::of($data['status'])->lower()->replace([' ', '-'], '_')->toString();
+            if (!in_array($normalized, ['new','on_going','resolved','cancelled'], true)) {
+                return back()->with('error', 'Status tidak valid.');
+            }
+            $data['status'] = $normalized;
+        }
+
+        // Update ticket: assignee (boleh null), dan status jika diberikan
         $ticket->update([
-            'assignee_id' => $request->assignee_id,
+            'assignee_id' => $data['assignee_id'] ?? null,
+            ...(!empty($data['status']) ? ['status' => $data['status']] : []),
+        ]);
+
+        // Tulis log yang rapi
+        $logStatus = isset($data['assignee_id'])
+            ? (!empty($data['status']) ? $data['status'] : 'assigned')
+            : 'unassigned';
+
+        $note = $data['note']
+            ?? (isset($data['assignee_id'])
+                ? "Assigned to technician ID: {$data['assignee_id']}"
+                : 'Ticket unassigned');
+
+        $ticket->logs()->create([
+            'user_id' => auth()->id(),
+            'status'  => $logStatus,
+            'note'    => $note,
+        ]);
+
+        return redirect()
+            ->route('agent.tickets.show', $ticket->id)
+            ->with('success', 'Penugasan berhasil diperbarui.');
+    }
+
+    public function manualList()
+    {
+        $tickets = Ticket::with(['user:id,name', 'category:id,name'])
+            ->whereNull('assignee_id')
+            ->latest()
+            ->paginate(10);
+
+        return view('agent.tickets.manual-list', compact('tickets'));
+    }
+
+    /**
+     * (Opsional) endpoint sederhana assign dari form lama.
+     * Disarankan pakai storeAssign di atas.
+     */
+    public function assign(Request $request, Ticket $ticket)
+    {
+        $request->validate(['assignee_id' => ['required','exists:users,id']]);
+
+        $ticket->update(['assignee_id' => $request->assignee_id]);
+
+        $ticket->logs()->create([
+            'user_id' => auth()->id(),
+            'status'  => 'assigned',
+            'note'    => "Assigned to technician ID: {$request->assignee_id}",
         ]);
 
         return redirect()
             ->route('agent.tickets.show', $ticket->id)
             ->with('success', 'Technician has been successfully assigned.');
     }
-
-    public function manualAssign(Ticket $ticket)
-    {
-        // Dapatkan daftar teknisi sesuai kategori dan urut berdasarkan availability
-        $technicians = User::where('role', 'technician')
-            ->get()
-            ->map(function ($tech) {
-                // Simulasi waktu available (ganti dengan real logic kalau sudah ada)
-                $tech->available_in = 'Available in ' . rand(10, 120) . ' minutes';
-                return $tech;
-            })
-            ->sortBy('available_in');
-
-        return view('agent.tickets.manual-assign', compact('ticket', 'technicians'));
-    }
-
-    public function storeAssign(Request $request, Ticket $ticket)
-    {
-        $request->validate([
-            'assignee_id' => 'required|exists:users,id',
-        ]);
-
-        $ticket->update([
-            'assignee_id' => $request->assignee_id,
-        ]);
-
-        $ticket->logs()->create([
-            'status' => 'Assigned by Agent',
-            'user_id' => auth()->id(),
-        ]);
-
-        $ticket->assignee_id = $request->assignee_id;
-        $ticket->status = 'On-Going';
-        $ticket->save();
-
-        return redirect()->route('agent.tickets.show', $ticket->id)
-            ->with('success', 'Technician has been successfully assigned.');
-    }
-
-    public function manualList()
-    {
-        $tickets = Ticket::whereNull('assignee_id')->orderBy('created_at', 'desc')->paginate(10);
-        return view('agent.tickets.manual-list', compact('tickets'));
-    }
-
 }

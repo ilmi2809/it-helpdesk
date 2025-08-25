@@ -1,4 +1,5 @@
-<aside class="w-64 bg-white shadow-lg flex flex-col justify-between rounded-xl">
+<aside class="w-64 bg-white border-r border-gray-200 flex flex-col justify-between">
+
     <div>
         {{-- Logo --}}
         <div class="p-4 flex items-center justify-center border-b">

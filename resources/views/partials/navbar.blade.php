@@ -1,5 +1,6 @@
 <div class="flex-1 flex flex-col">
-    <header class="bg-white shadow px-6 py-4 flex justify-between items-center">
+    <header class="bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+
         <div class="text-gray-700 font-semibold">
         </div>
         <div class="relative">

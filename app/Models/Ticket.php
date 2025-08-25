@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Ticket extends Model
 {
@@ -17,42 +18,44 @@ class Ticket extends Model
         'status',
         'department_id',
         'is_sla_breached',
-        'assignee_id', // ✅ kolom kanonik
+        'assignee_id',
     ];
 
-    public function user()
+    // =========================
+    // Normalisasi field kunci
+    // =========================
+    public function setStatusAttribute($value): void
     {
-        return $this->belongsTo(User::class);
+        if ($value === null) { $this->attributes['status'] = null; return; }
+
+        $normalized = Str::of($value)->lower()->replace([' ', '-'], '_')->toString();
+        $allowed = ['new','on_going','resolved','cancelled'];
+
+        $this->attributes['status'] = in_array($normalized, $allowed, true)
+            ? $normalized
+            : ($this->attributes['status'] ?? 'new');
     }
 
-    public function assignee()
+    public function setPriorityAttribute($value): void
     {
-        return $this->belongsTo(User::class, 'assignee_id');
+        if ($value === null) { $this->attributes['priority'] = null; return; }
+
+        $normalized = Str::lower($value);
+        $allowed = ['low','medium','high'];
+
+        $this->attributes['priority'] = in_array($normalized, $allowed, true)
+            ? $normalized
+            : ($this->attributes['priority'] ?? 'medium');
     }
 
-    // (opsional) alias agar kode lama "technician" tetap aman
-    public function technician()
-    {
-        return $this->assignee();
-    }
-
-    public function category()
-    {
-        return $this->belongsTo(Category::class);
-    }
-
-    public function logs()
-    {
-        return $this->hasMany(TicketLog::class);
-    }
-
-    public function attachments()
-    {
-        return $this->hasMany(TicketAttachment::class);
-    }
-
-    public function department()
-    {
-        return $this->belongsTo(Department::class);
-    }
+    // =========================
+    // Relasi
+    // =========================
+    public function user()      { return $this->belongsTo(User::class); }
+    public function assignee()  { return $this->belongsTo(User::class, 'assignee_id'); }
+    public function technician(){ return $this->assignee(); } // alias
+    public function category()  { return $this->belongsTo(Category::class); }
+    public function logs()      { return $this->hasMany(TicketLog::class); }
+    public function attachments(){ return $this->hasMany(TicketAttachment::class); }
+    public function department(){ return $this->belongsTo(Department::class); }
 }

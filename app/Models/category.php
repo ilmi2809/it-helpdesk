@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use App\Models\SlaPolicy;
+use App\Models\User;
 
 class Category extends Model
 {
@@ -25,10 +26,16 @@ class Category extends Model
         return $this->hasMany(Ticket::class);
     }
 
-    // Semua teknisi yang punya kategori ini
-    public function technicians()
+    // Semua user (bisa admin, user, teknisi) yang terkait kategori
+    public function users()
     {
         return $this->belongsToMany(User::class, 'category_user', 'category_id', 'user_id');
+    }
+
+    // Hanya teknisi yang terkait kategori
+    public function technicians()
+    {
+        return $this->users()->technicians();
     }
 
     public function scopeParents($q)
@@ -54,16 +61,6 @@ class Category extends Model
     // Full name kategori: "PARENT - CHILD"
     public function getFullNameAttribute()
     {
-        if ($this->parent) {
-            return $this->parent->name . ' - ' . $this->name;
-        }
-        return $this->name;
+        return $this->parent ? $this->parent->name . ' - ' . $this->name : $this->name;
     }
-
-    // Alias untuk teknisi (bisa dipakai di TicketController)
-    public function users()
-    {
-        return $this->belongsToMany(User::class, 'category_user', 'category_id', 'user_id');
-    }
-
 }

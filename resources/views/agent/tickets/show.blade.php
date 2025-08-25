@@ -1,94 +1,326 @@
-
 @extends('layouts.app')
 
 @section('content')
-<div class="container mx-auto px-6 py-8">
+<div class="p-6 space-y-8 max-w-5xl mx-auto">
     {{-- Header --}}
-    <div class="mb-6">
-        <h1 class="text-2xl font-semibold text-gray-800">📝 Detail Tiket</h1>
-        <p class="text-gray-500">Informasi lengkap mengenai tiket yang Anda laporkan.</p>
+    <div>
+        <h1 class="text-2xl md:text-3xl font-bold text-gray-900">Ticket Detail</h1>
+        <p class="text-sm text-gray-500 mt-1">Informasi lengkap tiket & penugasan teknisi</p>
     </div>
 
     {{-- Informasi Tiket --}}
-    <div class="bg-white shadow rounded-xl p-6 mb-6">
-        <h2 class="text-lg font-semibold text-gray-700 mb-4">🎫 Informasi Tiket</h2>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
-            <div><span class="font-semibold">No Tiket:</span> {{ $ticket->ticket_number }}</div>
-            <div><span class="font-semibold">Status:</span> {{ $ticket->status }}</div>
-            <div><span class="font-semibold">Prioritas:</span> {{ $ticket->priority }}</div>
-            <div><span class="font-semibold">Kategori:</span> {{ $ticket->category->name }}</div>
-            <div class="md:col-span-2"><span class="font-semibold">Deskripsi:</span> {{ $ticket->description }}</div>
+    <div class="bg-white border rounded-xl shadow-sm p-6">
+        <h2 class="text-lg font-semibold text-gray-900 mb-4">Informasi</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+            <div>
+                <p class="text-gray-500">No Tiket</p>
+                <p class="font-medium text-gray-900">{{ $ticket->ticket_number }}</p>
+            </div>
+
+            <div>
+                <p class="text-gray-500">Status</p>
+                <span class="inline-block px-2 py-1 rounded-full text-xs font-medium
+                    {{ $ticket->status === 'resolved' ? 'bg-emerald-100 text-emerald-700' :
+                       ($ticket->status === 'on_going' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700') }}">
+                    {{ ucfirst(str_replace('_',' ', $ticket->status)) }}
+                </span>
+            </div>
+
+            <div>
+                <p class="text-gray-500">Prioritas</p>
+                <span class="inline-flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full
+                        {{ $ticket->priority === 'high' ? 'bg-red-500' :
+                           ($ticket->priority === 'medium' ? 'bg-yellow-400' : 'bg-green-500') }}"></span>
+                    <span class="font-medium text-gray-900 capitalize">{{ $ticket->priority }}</span>
+                </span>
+            </div>
+
+            <div>
+                <p class="text-gray-500">Kategori</p>
+                <p class="font-medium text-gray-900">
+                    {{ $ticket->category->full_name ?? $ticket->category->name ?? '-' }}
+                </p>
+            </div>
+
+            <div class="md:col-span-2">
+                <p class="text-gray-500">Deskripsi</p>
+                <p class="font-medium text-gray-800 whitespace-pre-line">{{ $ticket->description }}</p>
+            </div>
         </div>
     </div>
 
     {{-- Log Aktivitas --}}
-    <div class="bg-white shadow rounded-xl p-6 mb-6">
-        <h2 class="text-lg font-semibold text-gray-700 mb-4">📜 Log Aktivitas</h2>
+    <div class="bg-white border rounded-xl shadow-sm p-6">
+        <h2 class="text-lg font-semibold text-gray-900 mb-4">Log Aktivitas</h2>
+
         @if ($ticket->logs->isEmpty())
-            <p class="text-sm text-gray-500 italic">Belum ada aktivitas pada tiket ini.</p>
+            <p class="text-sm text-gray-500 italic">Belum ada aktivitas.</p>
         @else
-            <ul class="list-disc pl-5 text-sm text-gray-700">
+            <ul class="space-y-4">
                 @foreach ($ticket->logs as $log)
-                    <li>{{ $log->status }} oleh {{ $log->user->name }} - {{ $log->created_at->format('d M Y H:i') }}</li>
+                    <li class="flex items-start gap-3 text-sm">
+                        <span class="mt-2 w-2 h-2 rounded-full bg-gray-300"></span>
+                        <div>
+                            <p class="text-gray-800">
+                                <span class="font-medium">{{ $log->user->name ?? 'System' }}</span>
+                                <span class="mx-1 text-gray-400">•</span>
+                                <span class="capitalize">{{ str_replace('_',' ', $log->status) }}</span>
+                            </p>
+                            @if($log->note)
+                                <p class="text-gray-600 mt-0.5 whitespace-pre-line">{{ $log->note }}</p>
+                            @endif
+                            <p class="text-xs text-gray-400 mt-1">{{ $log->created_at->format('d M Y, H:i') }}</p>
+                        </div>
+                    </li>
                 @endforeach
             </ul>
         @endif
     </div>
 
     {{-- Assignee --}}
-    <div class="bg-white shadow rounded-xl p-6 mb-6">
-        <h2 class="text-lg font-semibold text-gray-700 mb-4">👨‍🔧 Assignee</h2>
+    <div class="bg-white border rounded-xl shadow-sm p-6">
+        <h2 class="text-lg font-semibold text-gray-900 mb-4">Assignee</h2>
+
         @if ($ticket->assignee)
-            <p class="text-sm text-green-700 font-medium">Teknisi: {{ $ticket->assignee->name }}</p>
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm font-bold">
+                    {{ strtoupper(substr($ticket->assignee->name,0,1)) }}
+                </div>
+                <div class="text-sm">
+                    <span class="font-medium text-gray-900">{{ $ticket->assignee->name }}</span>
+                    <span class="mx-1 text-gray-400">•</span>
+                    <span class="text-gray-500">Teknisi</span>
+                </div>
+            </div>
+            <button onclick="document.getElementById('assignModal').showModal()"
+                    class="mt-4 border border-gray-200 hover:bg-gray-50 text-sm px-4 py-2 rounded-lg">
+                Ubah Penugasan
+            </button>
         @else
-            <p class="text-sm text-red-600 mb-2 font-medium">No Technician Available</p>
-            <button onclick="document.getElementById('assignModal').showModal()" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 text-sm">
+            <p class="text-sm text-red-600 font-medium mb-3">Belum ada teknisi assigned</p>
+            <button onclick="document.getElementById('assignModal').showModal()"
+                    class="bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-2 rounded-lg">
                 Manual Assign
             </button>
         @endif
     </div>
 
-    {{-- Modal Manual Assign --}}
-    <dialog id="assignModal" class="rounded-xl p-0 w-full max-w-2xl">
-        <form method="POST" action="{{ route('agent.tickets.assign', $ticket->id) }}" class="bg-white rounded-xl shadow p-6">
-            @csrf
-            <h3 class="text-lg font-semibold mb-2 text-gray-800">Manual Assign</h3>
-            <p class="text-sm text-gray-500 mb-4">
-              Tiket No: <span class="font-semibold text-red-600">#{{ $ticket->ticket_number }}</span>
-            </p>
+    {{-- Attachments --}}
+    <div class="bg-white border rounded-xl shadow-sm p-6">
+        <h2 class="text-lg font-semibold text-gray-900 mb-3">Lampiran</h2>
 
-            <div class="overflow-x-auto">
-              <table class="table-auto w-full text-sm">
-                <thead>
-                  <tr class="border-b">
-                    <th class="text-left py-2">Technician</th>
-                    <th class="text-left py-2">Availability</th>
-                    <th class="text-left py-2">Pilih</th>
-                  </tr>
-                </thead>
-                <tbody>
-        @foreach ($technicians as $tech)
-                  <tr class="border-b hover:bg-gray-50">
-                    <td class="py-2">{{ $tech->name }}</td>
-                    <td class="py-2 text-red-500">{{ $tech->available_in }}</td>
-                    <td class="py-2">
-                     <input type="radio" name="assignee_id" value="{{ $tech->id }}" required>
-                    </td>
-                  </tr>
-        @endforeach
-                </tbody>
-              </table>
-            </div>
+        @if($ticket->attachments->count())
+            @php
+                $imgs = $ticket->attachments->filter->is_image;
+                $others = $ticket->attachments->reject->is_image;
+            @endphp
 
-            <div class="flex justify-end mt-4">
-              <button type="submit" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 text-sm">
-                Assign
-              </button>
-              <form method="dialog">
-                <button class="ml-2 px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 text-sm" onclick="document.getElementById('assignModal').close()">Close</button>
-              </form>
-            </div>
-        </form>
-    </dialog>
+            @if($imgs->count())
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                    @foreach($imgs as $att)
+                        <figure class="rounded-lg overflow-hidden border border-gray-100 bg-gray-50">
+                            <img src="{{ $att->public_url }}"
+                                alt="{{ basename($att->file_path) }}"
+                                class="w-full h-40 object-cover"
+                                loading="lazy"
+                                onerror="
+                                  this.classList.add('hidden');
+                                  this.nextElementSibling.classList.remove('hidden');
+                                ">
+                            <div class="hidden p-3 text-center text-xs text-gray-500">Preview gagal</div>
+                            <figcaption class="px-2 py-1 text-[11px] text-gray-600 truncate">
+                                {{ basename($att->file_path) }}
+                            </figcaption>
+                        </figure>
+                    @endforeach
+                </div>
+            @endif
+
+            @if($others->count())
+                <ul class="mt-3 space-y-2 text-sm">
+                    @foreach($others as $att)
+                        <li class="flex items-center justify-between gap-3 rounded-lg border border-gray-100 px-3 py-2">
+                            <span class="truncate">{{ basename($att->file_path) }}</span>
+                            <a href="{{ $att->public_url }}" download
+                              class="shrink-0 rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+                                Unduh
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        @else
+            <p class="text-sm text-gray-500">Tidak ada lampiran.</p>
+        @endif
+    </div>
+
+
 </div>
+
+
+
+{{-- Modal Manual Assign (diletakkan di tengah) --}}
+<dialog id="assignModal"
+        class="rounded-xl p-0 w-full max-w-3xl backdrop:bg-black/50
+               md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:fixed">
+    <form method="POST" action="{{ route('agent.tickets.assign', $ticket->id) }}"
+          class="bg-white rounded-xl p-6 space-y-5 shadow-xl">
+        @csrf
+
+        <div class="flex items-start justify-between">
+            <div>
+                <h3 class="text-lg font-semibold text-gray-900">Manual Assign</h3>
+                <p class="text-sm text-gray-500">Tiket <span class="font-medium text-red-600">#{{ $ticket->ticket_number }}</span></p>
+                <p class="mt-1 text-xs text-gray-500">Pilih satu teknisi dengan checkbox. Klik lagi untuk batal (unassign).</p>
+            </div>
+            <button type="button" class="px-3 py-1.5 text-sm rounded-lg hover:bg-gray-100"
+                    onclick="document.getElementById('assignModal').close()">✕</button>
+        </div>
+
+        {{-- Toolbar --}}
+        <div class="flex items-center gap-2">
+            <div class="relative w-full md:w-1/2">
+                <input id="techSearch" type="text" placeholder="Cari teknisi atau kategori…"
+                       class="w-full border rounded-lg pl-9 pr-3 py-2 text-sm">
+                <svg class="w-4 h-4 absolute left-3 top-2.5 text-gray-400" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M10 2a8 8 0 105.293 14.293l4.707 4.707 1.414-1.414-4.707-4.707A8 8 0 0010 2zm0 2a6 6 0 110 12A6 6 0 0110 4z"/>
+                </svg>
+            </div>
+            <button type="button" id="clearSelectionBtn"
+                    class="border border-gray-200 text-gray-700 hover:bg-gray-50 text-sm px-3 py-2 rounded-lg">
+                Clear Selection
+            </button>
+        </div>
+
+        <input type="hidden" name="assignee_id" id="assigneeId" value="">
+
+        <div class="overflow-x-auto border rounded-lg">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 text-gray-600">
+                    <tr>
+                        <th class="text-left px-3 py-2 w-8">Pilih</th>
+                        <th class="text-left px-3 py-2">Technician</th>
+                        <th class="text-left px-3 py-2">Kategori</th>
+                        <th class="text-left px-3 py-2">Availability</th>
+                    </tr>
+                </thead>
+                <tbody id="techTableBody" class="divide-y divide-gray-100">
+                    @foreach ($technicians as $tech)
+                        @php
+                            $avail = strtolower($tech->available_in ?? '');
+                            $pill  = str_contains($avail,'now') ? 'bg-emerald-100 text-emerald-700' :
+                                     (str_contains($avail,'jam') || str_contains($avail,'hour') ? 'bg-amber-100 text-amber-700' :
+                                     'bg-slate-100 text-slate-700');
+                        @endphp
+                        <tr class="hover:bg-gray-50 tech-row">
+                            <td class="px-3 py-2 align-top">
+                                <input type="checkbox" class="assigneeBox h-4 w-4" data-id="{{ $tech->id }}">
+                            </td>
+                            <td class="px-3 py-2 align-top">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-7 h-7 rounded-full bg-gray-100 text-gray-700 flex items-center justify-center text-xs font-bold">
+                                        {{ strtoupper(substr($tech->name,0,1)) }}
+                                    </div>
+                                    <div>
+                                        <div class="font-medium text-gray-900 tech-name">{{ $tech->name }}</div>
+                                        <div class="text-xs text-gray-500">ID: {{ $tech->id }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-3 py-2 align-top">
+                                @php $cats = $tech->categories ?? $tech->handledCategories ?? collect(); @endphp
+                                <div class="flex flex-wrap gap-1 tech-cats">
+                                    @forelse($cats as $c)
+                                        <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs">{{ $c->name }}</span>
+                                    @empty
+                                        <span class="text-xs text-gray-400">-</span>
+                                    @endforelse
+                                </div>
+                            </td>
+                            <td class="px-3 py-2 align-top">
+                                <span class="px-2 py-0.5 rounded-full text-xs {{ $pill }}">
+                                    {{ $tech->available_in ?? 'Unknown' }}
+                                </span>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-gray-500">
+            <div>Tips: Centang satu teknisi untuk assign. Hapus centang untuk unassign.</div>
+            <div id="selectedTechLabel" class="font-medium text-gray-700 hidden">
+                Terpilih: <span id="selectedTechName"></span>
+            </div>
+        </div>
+
+        <div class="flex justify-end gap-2">
+            <button type="submit" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm">
+                Simpan
+            </button>
+            <button type="button" onclick="document.getElementById('assignModal').close()"
+                    class="px-4 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-100">
+                Tutup
+            </button>
+        </div>
+    </form>
+</dialog>
+
+{{-- Single-select checkbox + bisa uncheck + filter --}}
+<script>
+(function(){
+  const boxes   = Array.from(document.querySelectorAll('.assigneeBox'));
+  const hidden  = document.getElementById('assigneeId');
+  const clearBtn= document.getElementById('clearSelectionBtn');
+  const labelWrap = document.getElementById('selectedTechLabel');
+  const labelName = document.getElementById('selectedTechName');
+  let lastBox = null;
+
+  function updateHidden(target){
+    if (target && target.checked){
+      hidden.value = target.dataset.id;
+      lastBox = target;
+      const row = target.closest('tr');
+      const name = row?.querySelector('.tech-name')?.textContent?.trim() || '';
+      labelName.textContent = name;
+      labelWrap.classList.remove('hidden');
+    } else {
+      hidden.value = '';
+      lastBox = null;
+      labelWrap.classList.add('hidden');
+      labelName.textContent = '';
+    }
+  }
+
+  boxes.forEach(box => {
+    box.addEventListener('change', (e) => {
+      if (e.target.checked){
+        boxes.forEach(b => { if(b !== e.target) b.checked = false; });
+        updateHidden(e.target);
+      } else {
+        if (lastBox === e.target){ updateHidden(null); }
+      }
+    });
+  });
+
+  clearBtn?.addEventListener('click', () => {
+    boxes.forEach(b => b.checked = false);
+    updateHidden(null);
+  });
+
+  const searchInput = document.getElementById('techSearch');
+  const rows = Array.from(document.querySelectorAll('#techTableBody .tech-row'));
+  searchInput?.addEventListener('input', () => {
+    const q = (searchInput.value || '').toLowerCase();
+    rows.forEach(r => {
+      const name = r.querySelector('.tech-name')?.textContent.toLowerCase() || '';
+      const cats = r.querySelector('.tech-cats')?.textContent.toLowerCase() || '';
+      r.style.display = (name.includes(q) || cats.includes(q)) ? '' : 'none';
+    });
+  });
+})();
+</script>
 @endsection

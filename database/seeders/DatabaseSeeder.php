@@ -11,44 +11,49 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // Buat Admin
-        $admin = User::create([
-            'name' => 'Admin',
-            'email' => 'admin@example.com',
-            'password' => bcrypt('12345678'),
-            'role' => 'admin'
-        ]);
+        $admin = User::updateOrCreate(
+            ['email' => 'admin@example.com'], // kunci unik
+            [
+                'name' => 'Admin',
+                'password' => bcrypt('12345678'),
+                'role' => 'admin'
+            ]
+        );
 
         // Buat Teknisi
-        $teknisi = User::create([
-            'name' => 'pew',
-            'email' => 'pew@example.com',
-            'password' => bcrypt('12345678'),
-            'role' => 'it_support'
-        ]);
+        $teknisi = User::updateOrCreate(
+            ['email' => 'pew@example.com'],
+            [
+                'name' => 'pew',
+                'password' => bcrypt('12345678'),
+                'role' => 'it_support'
+            ]
+        );
 
         // Buat User Pembuat Tiket
-        $user = User::create([
-            'name' => 'Ahmad Alifi',
-            'email' => 'ahmadaalifi@gmail.com',
-            'password' => bcrypt('12345678'),
-            'role' => 'user'
-        ]);
+        $user = User::updateOrCreate(
+            ['email' => 'ahmadaalifi@gmail.com'],
+            [
+                'name' => 'Ahmad Alifi',
+                'password' => bcrypt('12345678'),
+                'role' => 'user'
+            ]
+        );
 
         // Buat Kategori COMPUTER
-        $categoryComputer = Category::create([
-            'name' => 'COMPUTER',
-            'description' => 'Kategori Computer'
-        ]);
+        $categoryComputer = Category::firstOrCreate(
+            ['name' => 'COMPUTER'],
+            ['description' => 'Kategori Computer']
+        );
 
         // Buat Sub Kategori LAPTOP
-        $categoryLaptop = Category::create([
-            'name' => 'LAPTOP',
-            'description' => 'Kategori Laptop',
-            'parent_id' => $categoryComputer->id
-        ]);
+        $categoryLaptop = Category::firstOrCreate(
+            ['name' => 'LAPTOP', 'parent_id' => $categoryComputer->id],
+            ['description' => 'Kategori Laptop']
+        );
 
         // Hubungkan teknisi ke kategori COMPUTER (parent)
-        $categoryComputer->users()->attach($teknisi->id);
+        $categoryComputer->users()->syncWithoutDetaching([$teknisi->id]);
 
         $this->command->info('Database seeded: Admin, Teknisi, User, Kategori COMPUTER dan LAPTOP sudah dibuat.');
     }

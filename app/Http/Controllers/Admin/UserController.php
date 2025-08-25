@@ -13,7 +13,8 @@ class UserController extends Controller
 {
     public function index()
     {
-        $technicians = User::with('handledCategories')->where('role', 'it_support')->get();
+        // ✅ ganti handledCategories -> categories
+        $technicians = User::technicians()->with('categories')->get();
         $otherUsers  = User::where('role', '!=', 'it_support')->get();
         $categories  = Category::all();
 
@@ -63,7 +64,8 @@ class UserController extends Controller
         ]);
 
         if ($role === 'it_support') {
-            $user->handledCategories()->sync($request->input('categories', []));
+            // ✅ ganti handledCategories -> categories
+            $user->categories()->sync($request->input('categories', []));
         }
 
         return redirect()->route('admin.users.index')->with('success', 'User created successfully.');
@@ -74,6 +76,8 @@ class UserController extends Controller
         $categories = Category::whereNull('parent_id')
            ->orderBy('name')
            ->get(['id','name']);
+
+        // ✅ gunakan relasi categories
         $selectedCategoryIds = $user->categories()
            ->whereNull('categories.parent_id')
            ->pluck('categories.id')
@@ -105,10 +109,10 @@ class UserController extends Controller
         $user->update([
             'name'  => $data['name'],
             'email' => $data['email'],
-            'role'  => $data['role'],
+            'role'  => $role,
         ]);
 
-        if ($data['role'] === 'it_support') {
+        if ($role === 'it_support') {
             $user->categories()->sync($data['categories'] ?? []);
         } else {
             $user->categories()->detach();
@@ -119,7 +123,8 @@ class UserController extends Controller
 
     public function destroy(User $user)
     {
-        $user->handledCategories()->detach();
+        // ✅ ganti handledCategories -> categories
+        $user->categories()->detach();
         $user->delete();
 
         return redirect()->route('admin.users.index')->with('success', 'User deleted successfully.');
