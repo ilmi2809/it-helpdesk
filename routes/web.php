@@ -7,8 +7,11 @@ use App\Http\Controllers\Agent\AgentTicketController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\CategoryController;
+use App\Http\Controllers\Admin\CategorySlaController;
+use App\Http\Controllers\Admin\PriorityController;
 use App\Http\Controllers\Admin\TicketController as AdminTicketController;
 use App\Http\Controllers\TicketController as PublicTicketController;
+
 use App\Http\Controllers\Technician\TechnicianDashboardController;
 use App\Http\Controllers\Technician\TechnicianTicketController;
 use App\Http\Middleware\CheckRole;
@@ -41,6 +44,13 @@ Route::middleware(['auth', CheckRole::class . ':admin'])
     ->name('admin.')
     ->group(function () {
 
+    // 🔧 SLA Priorities
+
+    Route::get('/priorities', [PriorityController::class, 'index'])->name('priorities.index');
+    Route::put('/priorities', [PriorityController::class, 'updateAll'])->name('priorities.updateAll');
+    Route::get('/priorities/{priority}/edit', [PriorityController::class, 'edit'])->name('priorities.edit');
+    Route::put('/priorities/{priority}', [PriorityController::class, 'update'])->name('priorities.update');
+
     // 📊 Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -59,6 +69,12 @@ Route::middleware(['auth', CheckRole::class . ':admin'])
     // 🗂 Categories
     Route::resource('categories', CategoryController::class)->except(['show']);
 
+    // ➕ SLA management per kategori
+    Route::get('/categories/{category}/sla', [\App\Http\Controllers\Admin\CategorySlaController::class, 'edit'])
+        ->whereNumber('category')->name('categories.sla.edit');
+    Route::put('/categories/{category}/sla', [\App\Http\Controllers\Admin\CategorySlaController::class, 'update'])
+        ->whereNumber('category')->name('categories.sla.update');
+
     // 🎫 Tickets
     Route::get('/tickets', [AdminTicketController::class, 'index'])->name('tickets.index');
     Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])
@@ -72,6 +88,7 @@ Route::middleware(['auth', CheckRole::class . ':admin'])
     Route::post('/tickets/{ticket}/reply', [AdminTicketController::class, 'reply'])
         ->whereNumber('ticket')->name('tickets.reply');
 });
+
 
 /*
 |--------------------------------------------------------------------------
@@ -156,9 +173,16 @@ Route::middleware(['auth', CheckRole::class . ':it_support'])
         Route::get('/tickets/{ticket}', [TechnicianTicketController::class, 'show'])
             ->whereNumber('ticket')->name('tickets.show');
 
+        // NEW: Konfirmasi (NEW -> ON_GOING)
+        Route::post('/tickets/{ticket}/confirm', [TechnicianTicketController::class, 'confirm'])
+            ->whereNumber('ticket')->name('tickets.confirm');
+
+        // Update hanya status (priority TIDAK bisa diubah)
         Route::put('/tickets/{ticket}', [TechnicianTicketController::class, 'update'])
             ->whereNumber('ticket')->name('tickets.update');
 
         Route::post('/tickets/{ticket}/reply', [TechnicianTicketController::class, 'reply'])
             ->whereNumber('ticket')->name('tickets.reply');
     });
+
+

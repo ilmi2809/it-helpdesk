@@ -31,34 +31,36 @@ class TicketController extends Controller
 
     /**
      * Form create tiket.
+     * (View terbaru sudah ambil tree kategori via endpoint JSON, jadi tidak perlu inject $categories)
      */
     public function create()
     {
-        // Kategori beserta child untuk dropdown (opsional di view)
-        $categories = Category::with('children')->orderBy('name')->get();
-
-        return view('user.tickets.create', compact('categories'));
+        return view('user.tickets.create');
     }
 
     /**
      * Simpan tiket baru + auto assign teknisi sesuai kategori.
-     * (Diperbarui: handling attachment -> simpan ke disk 'public' dengan path relatif 'attachments/...').
+     * Priority diambil otomatis dari Category->priority (priorities table).
      */
     public function store(Request $request)
     {
         $data = $request->validate([
             'title'        => ['required','string','max:255'],
             'category_id'  => ['required','exists:categories,id'],
-            'priority'     => ['required', Rule::in(['low','medium','high','Low','Medium','High'])],
+            // 'priority'    => dihapus —> priority diambil dari category
             'description'  => ['required','string'],
             'location'     => ['required','string','max:255'],
 
-            // === Attachment rules ===
-            // - maksimal 10MB per file (10240 KB)
-            // - batasi jenis umum; kamu boleh longgarkan kalau perlu
+            // Attachment rules: max 10MB/file, tipe umum
             'attachment'   => ['nullable','array'],
             'attachment.*' => ['nullable','file','max:10240', 'mimetypes:image/jpeg,image/png,image/gif,image/webp,application/pdf'],
         ]);
+
+        // Ambil kategori sekaligus relasi priority
+        $category = Category::with('priority')->findOrFail((int) $data['category_id']);
+
+        // Tentukan priority tiket dari kategori
+        $ticketPriority = $this->mapPriorityNameToTicketValue(optional($category->priority)->name);
 
         $ticket = Ticket::create([
             'ticket_number' => 'TCK-' . now()->format('YmdHis'),
@@ -67,48 +69,40 @@ class TicketController extends Controller
             'title'         => $data['title'],
             'description'   => $data['description'],
             'location'      => $data['location'],
-            'priority'      => strtolower($data['priority']),
             'status'        => 'new',
         ]);
 
-        // === Upload lampiran ke disk 'public' ===
-        // Catatan penting:
-        // - Yang disimpan ke DB hanya path relatif "attachments/xxx.ext"
-        // - Pastikan sudah menjalankan: php artisan storage:link
+        // Upload lampiran ke disk 'public' (path relatif "attachments/xxx.ext")
         if ($request->hasFile('attachment')) {
             foreach ($request->file('attachment') as $file) {
                 if (!$file) continue;
 
-                // simpan di storage/app/public/attachments
-                $path = $file->store('attachments', 'public'); // e.g. "attachments/abcdef.jpg"
-
-                // buat record TicketAttachment (relasi ada di model Ticket)
-                $ticket->attachments()->create([
-                    'file_path' => $path,
-                ]);
+                $path = $file->store('attachments', 'public');
+                $ticket->attachments()->create(['file_path' => $path]);
             }
         }
 
-        // === Auto-assign teknisi berdasarkan kategori ===
+        // Auto-assign teknisi berdasarkan kategori (langsung pada kategori, fallback ke parent)
         $category = Category::with('parent')->find($ticket->category_id);
 
-        // Kandidat teknisi yang terkait langsung ke kategori
-        $candidateIds = $category?->users()->technicians()->pluck('users.id')->all() ?? [];
+        // NOTE: sesuaikan query kandidat teknisi dengan skema relasi Anda
+        $candidateIds = method_exists($category, 'users')
+            ? ($category->users()->technicians()->pluck('users.id')->all() ?? [])
+            : [];
 
-        // Fallback: pakai parent category jika kosong
-        if (empty($candidateIds) && $category?->parent) {
+        if (empty($candidateIds) && $category?->parent && method_exists($category->parent, 'users')) {
             $candidateIds = $category->parent->users()->technicians()->pluck('users.id')->all() ?? [];
         }
 
         if (!empty($candidateIds)) {
-            // Pilih teknisi dengan beban tiket aktif paling sedikit (status != resolved & != cancelled)
+            // Pilih teknisi dengan beban tiket aktif paling sedikit
             $loadMap = [];
             foreach ($candidateIds as $uid) {
                 $loadMap[$uid] = Ticket::where('assignee_id', $uid)
                     ->whereNotIn('status', ['resolved', 'cancelled'])
                     ->count();
             }
-            asort($loadMap); // ascending by load
+            asort($loadMap);
             $chosenId = array_key_first($loadMap);
 
             $ticket->update(['assignee_id' => $chosenId]);
@@ -127,20 +121,23 @@ class TicketController extends Controller
     /**
      * Detail tiket milik user (authorization by ownership).
      */
+
     public function show(Ticket $ticket)
     {
-        abort_if($ticket->user_id !== auth()->id(), 403, 'Unauthorized');
+        abort_if($ticket->user_id !== auth()->id(), 403);
 
         $ticket->load([
             'assignee:id,name',
-            'category:id,name,parent_id',
-            'category.parent:id,name',
+            'user:id,name',
+            'category:id,name,parent_id,priority_id',
+            'category.priority:id,name,response_time_minutes',
             'logs.user:id,name',
-            'attachments', // <- penting untuk galeri
+            'attachments',
         ]);
 
         return view('user.tickets.show', compact('ticket'));
     }
+
 
     /**
      * User membalas (menambahkan catatan) ke tiketnya sendiri.
@@ -188,5 +185,29 @@ class TicketController extends Controller
         ]);
 
         return redirect()->route('user.tickets.index')->with('success', 'Tiket dibatalkan.');
+    }
+
+    /**
+     * Map nama priority dari tabel priorities ke nilai kolom tickets.priority.
+     * Ubah mapping ini jika kolom tickets.priority Anda sudah mendukung 'critical'.
+     */
+    private function mapPriorityNameToTicketValue(?string $name): string
+    {
+        $n = strtolower(trim($name ?? ''));
+
+        // Jika kolom tickets.priority HANYA low|medium|high:
+        return match ($n) {
+            'critical' => 'high',     // fallback ke 'high' jika 'critical' belum didukung
+            'high'     => 'high',
+            'moderate' => 'medium',
+            'medium'   => 'medium',
+            'low'      => 'low',
+            default    => 'medium',   // default aman
+        };
+
+        // Jika kolom tickets.priority juga mendukung 'critical', gunakan:
+        // return in_array($n, ['critical','high','moderate','medium','low'], true)
+        //     ? ($n === 'moderate' ? 'medium' : $n)
+        //     : 'medium';
     }
 }

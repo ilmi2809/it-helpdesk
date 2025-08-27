@@ -17,7 +17,8 @@ class TechnicianTicketController extends Controller
         $q   = trim($request->string('q')->toString());
 
         $tickets = Ticket::with([
-                'category:id,name,parent_id',
+                'category:id,name,parent_id,priority_id',
+                'category.priority:id,name,response_time_minutes',
                 'assignee:id,name',
             ])
             ->where('assignee_id', $userId)
@@ -39,54 +40,89 @@ class TechnicianTicketController extends Controller
         return view('technician.tickets.index', compact('tickets'));
     }
 
+    // App\Http\Controllers\Technician\TechnicianTicketController.php
+
     public function show(Ticket $ticket)
     {
-        // authorize: hanya assignee yang boleh lihat
+        // hanya assignee yang boleh lihat
         abort_unless($ticket->assignee_id === Auth::id(), 403);
 
+        // TechnicianTicketController@show
         $ticket->load([
             'user:id,name',
-            'category:id,name,parent_id',
             'assignee:id,name',
             'attachments',
             'logs.user:id,name',
+            'category:id,name,parent_id,priority_id',
+            'category.priority:id,name,response_time_minutes',
+            'category.parent:id,name,priority_id',
+            'category.parent.priority:id,name,response_time_minutes',
         ]);
 
+
+        // tidak perlu hitung di controller — blade pakai $ticket->effective_priority & $ticket->response_deadline
         return view('technician.tickets.show', compact('ticket'));
+    }
+
+
+
+    public function confirm(Ticket $ticket)
+    {
+        abort_unless($ticket->assignee_id === Auth::id(), 403);
+        if ($ticket->status !== 'new') {
+            return back()->with('error', 'Tiket sudah diproses.');
+        }
+
+        // opsional: sinkronkan kolom tickets.priority sesuai kategori (jaga-jaga)
+        $prioName = optional($ticket->category->priority)->name;
+        if ($prioName) {
+            $ticket->priority = match (strtolower($prioName)) {
+                'critical' => 'high',   // fallback bila kolom ticket belum dukung 'critical'
+                'high'     => 'high',
+                'moderate' => 'medium',
+                'medium'   => 'medium',
+                'low'      => 'low',
+                default    => $ticket->priority,
+            };
+        }
+
+        $ticket->status = 'on_going';
+        $ticket->save();
+
+        TicketLog::create([
+            'ticket_id' => $ticket->id,
+            'user_id'   => Auth::id(),
+            'status'    => 'on_going',
+            'note'      => 'Technician confirmed and started handling the ticket.',
+        ]);
+
+        return back()->with('success', 'Tiket dikonfirmasi dan mulai diproses.');
     }
 
     public function update(Request $request, Ticket $ticket)
     {
-        // authorize
         abort_unless($ticket->assignee_id === Auth::id(), 403);
 
         $data = $request->validate([
-            'status'   => 'required|in:new,on_going,resolved',
-            'priority' => 'required|in:low,medium,high',
-            'note'     => 'nullable|string|max:2000',
+            'status' => 'required|in:on_going,resolved',
+            'note'   => 'nullable|string|max:2000',
         ]);
 
-        $before = [
-            'status'   => $ticket->status,
-            'priority' => $ticket->priority,
-        ];
+        $before = $ticket->status;
 
         $ticket->update([
-            'status'   => $data['status'],
-            'priority' => $data['priority'],
+            'status' => $data['status'],
+            // priority TIDAK boleh diubah dari sini
         ]);
 
-        // catat log konsisten (status + note)
         TicketLog::create([
             'ticket_id' => $ticket->id,
             'user_id'   => Auth::id(),
             'status'    => 'updated',
             'note'      => $data['note'] ?? sprintf(
-                "Technician updated ticket. Status: %s → %s; Priority: %s → %s",
-                $before['status'],
-                $data['status'],
-                $before['priority'],
-                $data['priority']
+                "Technician updated ticket. Status: %s → %s",
+                $before,
+                $data['status']
             ),
         ]);
 
@@ -95,7 +131,6 @@ class TechnicianTicketController extends Controller
 
     public function reply(Request $request, Ticket $ticket)
     {
-        // authorize
         abort_unless($ticket->assignee_id === Auth::id(), 403);
 
         $validated = $request->validate([

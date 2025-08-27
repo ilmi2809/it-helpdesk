@@ -88,17 +88,10 @@
                         <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                     @enderror
 
-                    {{-- Priority (dipindah ke bawah Category) --}}
-                    <div class="mt-5">
-                        <label class="mb-1 block text-sm text-gray-700">Priority</label>
-                        <select name="priority" required
-                                class="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-[15px] focus:border-red-300 focus:outline-none focus:ring-2 focus:ring-red-100">
-                            <option value="">Select Priority</option>
-                            <option value="low">Low — tidak mendesak</option>
-                            <option value="medium">Medium — sedang</option>
-                            <option value="high">High — mendesak</option>
-                        </select>
-                    </div>
+                    {{-- Info: Priority otomatis --}}
+                    <p class="mt-4 text-xs text-gray-500">
+                        Priority akan <span class="font-medium text-gray-700">otomatis mengikuti category</span> yang dipilih (dikelola oleh Admin di Manage SLA).
+                    </p>
                 </div>
             </div>
         </section>
@@ -258,7 +251,6 @@
 
 @push('scripts')
 <script>
-/** CATEGORY PICKER (mengirim ID numerik untuk hindari error bigint) */
 function catPicker(){
   return {
     parents: [],
@@ -300,7 +292,6 @@ function catPicker(){
   const list = document.getElementById('oversizeList');
 
   function bytesToMB(b){ return (b / (1024*1024)).toFixed(2); }
-
   function findOversize(files){
     const bad = [];
     for (const f of files){
@@ -310,7 +301,6 @@ function catPicker(){
     }
     return bad;
   }
-
   function showDialog(items){
     list.innerHTML = '';
     items.forEach(t => {

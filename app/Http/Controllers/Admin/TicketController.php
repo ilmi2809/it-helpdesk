@@ -161,7 +161,9 @@ class TicketController extends Controller
     {
         $ticket->load([
             'user:id,name',
-            'category:id,name,parent_id',
+            // penting: bawa priority_id + relasi priority agar accessor bekerja
+            'category:id,name,parent_id,priority_id',
+            'category.priority:id,name,response_time_minutes',
             'category.parent:id,name',
             'department.directorate',
             'assignee:id,name',
@@ -171,7 +173,7 @@ class TicketController extends Controller
 
         // teknisi relevan: yang menangani kategori ticket (fallback: semua teknisi)
         $technicians = User::technicians()
-            ->with('categories:id,name') // biar tampil kategori di modal/dropdown
+            ->with('categories:id,name') // tampilkan kategori di modal/dropdown
             ->whereHas('categories', fn($q) => $q->where('categories.id', $ticket->category_id))
             ->orderBy('name')
             ->get(['id','name']);
@@ -185,6 +187,7 @@ class TicketController extends Controller
 
         return view('admin.tickets.show', compact('ticket', 'technicians'));
     }
+
 
     /**
      * Admin update: status, priority, assignee, note (buat log).

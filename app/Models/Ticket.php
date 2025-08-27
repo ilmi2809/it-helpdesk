@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Carbon\Carbon;
+use App\Models\Priority;
 
 class Ticket extends Model
 {
@@ -14,16 +16,14 @@ class Ticket extends Model
         'title',
         'description',
         'location',
-        'priority',
+        'priority',      // biarkan ada untuk kompatibilitas lama; bisa null
         'status',
         'department_id',
         'is_sla_breached',
         'assignee_id',
     ];
 
-    // =========================
-    // Normalisasi field kunci
-    // =========================
+    /** Normalisasi status */
     public function setStatusAttribute($value): void
     {
         if ($value === null) { $this->attributes['status'] = null; return; }
@@ -36,6 +36,7 @@ class Ticket extends Model
             : ($this->attributes['status'] ?? 'new');
     }
 
+    /** Normalisasi priority (legacy) */
     public function setPriorityAttribute($value): void
     {
         if ($value === null) { $this->attributes['priority'] = null; return; }
@@ -45,17 +46,83 @@ class Ticket extends Model
 
         $this->attributes['priority'] = in_array($normalized, $allowed, true)
             ? $normalized
-            : ($this->attributes['priority'] ?? 'medium');
+            : ($this->attributes['priority'] ?? null);
     }
 
     // =========================
-    // Relasi
+    // Relations
     // =========================
-    public function user()      { return $this->belongsTo(User::class); }
-    public function assignee()  { return $this->belongsTo(User::class, 'assignee_id'); }
-    public function technician(){ return $this->assignee(); } // alias
-    public function category()  { return $this->belongsTo(Category::class); }
-    public function logs()      { return $this->hasMany(TicketLog::class); }
-    public function attachments(){ return $this->hasMany(TicketAttachment::class); }
-    public function department(){ return $this->belongsTo(Department::class); }
+    public function user()        { return $this->belongsTo(User::class); }
+    public function assignee()    { return $this->belongsTo(User::class, 'assignee_id'); }
+    public function technician()  { return $this->assignee(); }
+    public function category()    { return $this->belongsTo(Category::class); }
+    public function logs()        { return $this->hasMany(TicketLog::class); }
+    public function attachments() { return $this->hasMany(TicketAttachment::class); }
+    public function department()  { return $this->belongsTo(Department::class); }
+
+    // =========================
+    // Derived fields
+    // =========================
+
+    /**
+     * Priority efektif untuk ditampilkan:
+     * - kalau Category punya priority -> pakai itu
+     * - else pakai `tickets.priority` (legacy) kalau ada
+     * - else null
+     */
+    public function getEffectivePriorityAttribute(): ?string
+    {
+        if ($this->category) {
+            $fromCat = optional($this->category->priority)->name
+                ?: optional(optional($this->category->parent)->priority)->name;
+
+            if ($fromCat) return strtolower($fromCat); // critical/high/moderate/low => lower
+        }
+        return $this->priority ? strtolower($this->priority) : null;
+    }
+
+    /**
+     * Deadline SLA response berdasarkan PRIORITY global (tabel priorities).
+     * Return Carbon atau null kalau tidak terdefinisi.
+     */
+    public function responseDeadline(): ?Carbon
+    {
+        $eff = $this->effective_priority; // low|medium|high|critical|null
+        if (!$eff || !$this->created_at) return null;
+    
+        // map nama Priority table -> label eff
+        $map = [
+            'low'      => 'Low',
+            'medium'   => 'Moderate', // penting!
+            'high'     => 'High',
+            'critical' => 'Critical',
+        ];
+        $priorityName = $map[$eff] ?? ucfirst($eff);
+    
+        $minutes = Priority::where('name', $priorityName)->value('response_time_minutes');
+        if (!$minutes || $minutes <= 0) return null;
+    
+        return $this->created_at->copy()->addMinutes((int) $minutes);
+    }
+
+    
+    public function getResponseDeadlineAttribute(): ?\Carbon\Carbon
+    {
+        $eff = $this->effective_priority; // low|medium|high|critical|null
+        if (!$eff || !$this->created_at) return null;
+
+        // Map label eff -> nama di tabel priorities
+        $map = [
+            'low'      => 'Low',
+            'medium'   => 'Moderate', // penting
+            'high'     => 'High',
+            'critical' => 'Critical',
+        ];
+        $priorityName = $map[$eff] ?? ucfirst($eff);
+
+        $minutes = \App\Models\Priority::where('name', $priorityName)->value('response_time_minutes');
+        if (!$minutes) return null;
+
+        return $this->created_at->copy()->addMinutes((int)$minutes);
+    }
 }

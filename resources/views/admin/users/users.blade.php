@@ -2,41 +2,47 @@
 
 @section('content')
 <div class="p-6 space-y-6">
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+  {{-- Header --}}
+  <div class="flex items-center justify-between">
     <div>
       <h1 class="text-3xl font-bold text-gray-900">Manage Users</h1>
-      <p class="text-base text-gray-500">Create, edit, and organize user roles & categories</p>
+      <p class="text-base text-gray-500">Create, edit, dan atur role & kategori teknisi/IT support</p>
     </div>
   </div>
 
   <div class="flex flex-col lg:flex-row gap-6">
-    {{-- Tables --}}
-    <div class="w-full lg:w-2/3 space-y-8">
-      {{-- Technicians --}}
-      <div class="bg-white border border-gray-100 rounded-xl shadow-sm p-5">
-        <h2 class="text-lg font-semibold text-gray-900 mb-3">Technician & IT Support</h2>
+    {{-- LEFT: Lists --}}
+    <div class="w-full lg:w-2/3 space-y-6">
+
+      {{-- TECHNICIAN & IT SUPPORT --}}
+      <div class="bg-white border border-gray-100 rounded-xl shadow-sm">
+        <div class="px-5 py-4 border-b">
+          <h2 class="text-lg font-semibold text-gray-900">Technician & IT Support</h2>
+        </div>
+
         <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
-            <thead class="bg-gray-50 text-gray-700">
-              <tr>
-                <th class="px-4 py-2 border">No</th>
-                <th class="px-4 py-2 border">Name</th>
-                <th class="px-4 py-2 border">Email</th>
-                <th class="px-4 py-2 border">Role</th>
-                <th class="px-4 py-2 border">Categories</th>
-                <th class="px-4 py-2 border text-center">Action</th>
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-700 sticky top-0 z-10">
+              <tr class="border-y border-gray-100">
+                <th class="px-4 py-2 text-left w-12">No</th>
+                <th class="px-4 py-2 text-left">Name</th>
+                <th class="px-4 py-2 text-left">Email</th>
+                <th class="px-4 py-2 text-left">Role</th>
+                <th class="px-4 py-2 text-left">Categories</th>
+                <th class="px-4 py-2 text-center w-40">Action</th>
               </tr>
             </thead>
-            <tbody>
+
+            <tbody class="divide-y divide-gray-100">
               @forelse ($technicians as $index => $user)
-                <tr class="border-b hover:bg-gray-50">
-                  <td class="px-4 py-2">{{ $index + 1 }}</td>
-                  <td class="px-4 py-2">{{ $user->name }}</td>
-                  <td class="px-4 py-2">{{ $user->email }}</td>
-                  <td class="px-4 py-2 capitalize">{{ $user->role }}</td>
-                  <td class="px-4 py-2">
+                <tr class="hover:bg-gray-50">
+                  <td class="px-4 py-3 text-gray-500">{{ $index + 1 }}</td>
+                  <td class="px-4 py-3 font-medium text-gray-900">{{ $user->name }}</td>
+                  <td class="px-4 py-3 text-gray-700">{{ $user->email }}</td>
+                  <td class="px-4 py-3 capitalize text-gray-700">{{ $user->role }}</td>
+                  <td class="px-4 py-3">
                     @if($user->categories->isEmpty())
-                      <span class="text-gray-400">-</span>
+                      <span class="text-gray-400">—</span>
                     @else
                       <div class="max-h-14 overflow-y-auto pr-1 space-y-1">
                         @foreach($user->categories as $cat)
@@ -46,12 +52,12 @@
                       </div>
                     @endif
                   </td>
-                  <td class="px-4 py-2">
-                    <div class="flex justify-center gap-2">
+                  <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
                       <a href="{{ route('admin.users.edit', $user) }}"
-                         class="px-3 py-1 rounded-md bg-yellow-500 hover:bg-yellow-600 text-white">Edit</a>
+                         class="px-2.5 py-1 rounded border text-xs hover:bg-gray-50">Edit</a>
                       <button onclick="confirmDelete({{ $user->id }})"
-                              class="px-3 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white">Delete</button>
+                              class="px-2.5 py-1 rounded border text-xs hover:bg-gray-50 text-red-600">Delete</button>
                       <form id="delete-form-{{ $user->id }}" method="POST"
                             action="{{ route('admin.users.destroy', $user) }}" class="hidden">
                         @csrf @method('DELETE')
@@ -60,40 +66,46 @@
                   </td>
                 </tr>
               @empty
-                <tr><td colspan="6" class="px-4 py-4 text-center text-gray-500">No technician/IT support users found.</td></tr>
+                <tr>
+                  <td colspan="6" class="px-4 py-4 text-center text-gray-500">No technician/IT support users found.</td>
+                </tr>
               @endforelse
             </tbody>
           </table>
         </div>
       </div>
 
-      {{-- Other users --}}
-      <div class="bg-white border border-gray-100 rounded-xl shadow-sm p-5">
-        <h2 class="text-lg font-semibold text-gray-900 mb-3">Other Users</h2>
+      {{-- OTHER USERS --}}
+      <div class="bg-white border border-gray-100 rounded-xl shadow-sm">
+        <div class="px-5 py-4 border-b">
+          <h2 class="text-lg font-semibold text-gray-900">Other Users</h2>
+        </div>
+
         <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left border border-gray-200 rounded-lg overflow-hidden">
-            <thead class="bg-gray-50 text-gray-700">
-              <tr>
-                <th class="px-4 py-2 border">No</th>
-                <th class="px-4 py-2 border">Name</th>
-                <th class="px-4 py-2 border">Email</th>
-                <th class="px-4 py-2 border">Role</th>
-                <th class="px-4 py-2 border text-center">Action</th>
+          <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-700 sticky top-0 z-10">
+              <tr class="border-y border-gray-100">
+                <th class="px-4 py-2 text-left w-12">No</th>
+                <th class="px-4 py-2 text-left">Name</th>
+                <th class="px-4 py-2 text-left">Email</th>
+                <th class="px-4 py-2 text-left">Role</th>
+                <th class="px-4 py-2 text-center w-40">Action</th>
               </tr>
             </thead>
-            <tbody>
+
+            <tbody class="divide-y divide-gray-100">
               @forelse ($otherUsers as $index => $user)
-                <tr class="border-b hover:bg-gray-50">
-                  <td class="px-4 py-2">{{ $index + 1 }}</td>
-                  <td class="px-4 py-2">{{ $user->name }}</td>
-                  <td class="px-4 py-2">{{ $user->email }}</td>
-                  <td class="px-4 py-2 capitalize">{{ $user->role }}</td>
-                  <td class="px-4 py-2">
-                    <div class="flex justify-center gap-2">
+                <tr class="hover:bg-gray-50">
+                  <td class="px-4 py-3 text-gray-500">{{ $index + 1 }}</td>
+                  <td class="px-4 py-3 font-medium text-gray-900">{{ $user->name }}</td>
+                  <td class="px-4 py-3 text-gray-700">{{ $user->email }}</td>
+                  <td class="px-4 py-3 capitalize text-gray-700">{{ $user->role }}</td>
+                  <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
                       <a href="{{ route('admin.users.edit', $user) }}"
-                         class="px-3 py-1 rounded-md bg-yellow-500 hover:bg-yellow-600 text-white">Edit</a>
+                         class="px-2.5 py-1 rounded border text-xs hover:bg-gray-50">Edit</a>
                       <button onclick="confirmDelete({{ $user->id }})"
-                              class="px-3 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white">Delete</button>
+                              class="px-2.5 py-1 rounded border text-xs hover:bg-gray-50 text-red-600">Delete</button>
                       <form id="delete-form-{{ $user->id }}" method="POST"
                             action="{{ route('admin.users.destroy', $user) }}" class="hidden">
                         @csrf @method('DELETE')
@@ -102,7 +114,9 @@
                   </td>
                 </tr>
               @empty
-                <tr><td colspan="5" class="px-4 py-4 text-center text-gray-500">No users found.</td></tr>
+                <tr>
+                  <td colspan="5" class="px-4 py-4 text-center text-gray-500">No users found.</td>
+                </tr>
               @endforelse
             </tbody>
           </table>
@@ -110,8 +124,10 @@
       </div>
     </div>
 
-    {{-- Create form (partial) --}}
-    @include('admin.users.create')
+    {{-- RIGHT: Create panel --}}
+    <div class="w-full lg:w-1/3">
+      @include('admin.users.create') {{-- biarkan partial kamu, tampilannya akan match card kanan --}}
+    </div>
   </div>
 </div>
 

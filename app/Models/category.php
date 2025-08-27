@@ -14,6 +14,7 @@ class Category extends Model
         'parent_id',
         'slug',
         'order',
+        'priority_id',
     ];
 
     public function slaPolicy()
@@ -63,4 +64,33 @@ class Category extends Model
     {
         return $this->parent ? $this->parent->name . ' - ' . $this->name : $this->name;
     }
+
+    // app/Models/Category.php
+    public function slas()
+    {
+        return $this->hasMany(CategorySla::class);
+    }
+
+    /** Map sederhana: ['Critical'=>30, 'High'=>60, ...] */
+    public function getSlaMapAttribute(): array
+    {
+        return $this->slas
+            ->pluck('response_time_minutes', 'priority')
+            ->toArray();
+    }
+
+    /** Ambil menit utk satu priority, null jika belum diset */
+    public function responseTimeFor(string $priority): ?int
+    {
+        $map = $this->sla_map; // accessor di atas
+        return $map[$priority] ?? null;
+    }
+
+    public function priority()
+    {
+        return $this->belongsTo(\App\Models\Priority::class, 'priority_id');
+    }
+
+
+
 }

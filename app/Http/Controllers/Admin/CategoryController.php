@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Category;
+use App\Models\Priority; // SLA global per-priority
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
@@ -12,21 +13,27 @@ use Illuminate\Support\Facades\DB;
 class CategoryController extends Controller
 {
     /**
-     * Tampilkan semua kategori (hanya parent + preload children).
+     * List parent categories (with children & global priority).
      */
     public function index()
     {
-        $parents = Category::with(['children' => fn($q) => $q->orderBy('order')->orderBy('name')])
-        ->whereNull('parent_id')
-        ->orderBy('order')->orderBy('name')
-        ->paginate(20);
+        $parents = Category::with([
+                'children' => fn($q) => $q->orderBy('name'),
+                'priority:id,name,response_time_minutes', // tampilkan chip SLA global
+            ])
+            ->whereNull('parent_id')
+            ->orderBy('name')
+            ->paginate(20);
 
-        // untuk dropdown "Pilih Category" di panel kanan
+        // dropdown parent pada panel kanan (untuk buat sub-category)
         $parentOptions = Category::whereNull('parent_id')
-            ->orderBy('order')->orderBy('name')
+            ->orderBy('name')
             ->get(['id','name']);
 
-        return view('admin.category.category', compact('parents', 'parentOptions'));
+        // untuk select priority di panel create
+        $priorities = Priority::ordered()->get(['id','name','response_time_minutes']);
+
+        return view('admin.category.category', compact('parents', 'parentOptions', 'priorities'));
     }
 
     /**
@@ -34,11 +41,14 @@ class CategoryController extends Controller
      */
     public function edit(Category $category)
     {
-        return view('admin.category.edit', compact('category'));
+        // daftar priority untuk select (nullable)
+        $priorities = Priority::ordered()->get(['id','name','response_time_minutes']);
+
+        return view('admin.category.edit', compact('category', 'priorities'));
     }
 
     /**
-     * Simpan kategori baru.
+     * Simpan kategori baru (priority_id opsional).
      */
     public function store(Request $request)
     {
@@ -51,34 +61,28 @@ class CategoryController extends Controller
             ],
             'parent_id'   => ['nullable','exists:categories,id'],
             'description' => ['nullable','string','max:1000'],
-            'order'       => ['nullable','integer','min:0'],
+            'priority_id' => ['nullable','exists:priorities,id'], // <- boleh null
         ]);
 
-        // generate slug unik
-        $base = Str::slug($request->name) ?: 'category';
-        $slug = $base;
-        $i = 2;
-        while (Category::where('slug', $slug)->exists()) {
-            $slug = $base.'-'.$i++;
-        }
+        $name = trim($request->name);
+        $slug = $this->generateUniqueSlug($name);
 
-        DB::transaction(function () use ($request, $slug) {
+        DB::transaction(function () use ($request, $slug, $name) {
             Category::create([
-                'name'        => strtoupper($request->name),
+                'name'        => strtoupper($name),
                 'description' => $request->description,
                 'parent_id'   => $request->parent_id,
                 'slug'        => $slug,
-                'order'       => $request->order ?? 0,
+                'priority_id' => $request->priority_id, // <- nullable
             ]);
         });
 
-        return redirect()
-            ->route('admin.categories.index')
+        return redirect()->route('admin.categories.index')
             ->with('success', 'Category created successfully.');
     }
 
     /**
-     * Update data kategori.
+     * Update kategori (priority_id opsional).
      */
     public function update(Request $request, Category $category)
     {
@@ -90,61 +94,54 @@ class CategoryController extends Controller
                     ->ignore($category->id),
             ],
             'description' => ['nullable','string','max:1000'],
-            'parent_id'   => ['nullable','exists:categories,id','different:id'], // jangan jadi anak dari dirinya sendiri
-            'order'       => ['nullable','integer','min:0'],
+            'parent_id'   => ['nullable','exists:categories,id','different:id'],
+            'priority_id' => ['nullable','exists:priorities,id'], // <- boleh null
         ]);
 
         DB::transaction(function () use ($request, $category) {
-            // jika nama berubah, boleh update slug (opsional); jika tak ingin, hapus blok ini
-            if (!Str::of($category->name)->exactly(strtoupper($request->name))) {
-                $base = Str::slug($request->name) ?: 'category';
-                $slug = $base;
-                $i = 2;
-                while (Category::where('slug', $slug)->where('id','!=',$category->id)->exists()) {
-                    $slug = $base.'-'.$i++;
-                }
-                $category->slug = $slug;
+            // update slug jika nama berubah (opsional)
+            $incomingName = strtoupper(trim($request->name));
+            if (!Str::of($category->name)->exactly($incomingName)) {
+                $category->slug = $this->generateUniqueSlug($incomingName, $category->id);
             }
 
-            $category->name        = strtoupper($request->name);
+            $category->name        = $incomingName;
             $category->description = $request->description;
             $category->parent_id   = $request->parent_id;
-            $category->order       = $request->order ?? $category->order;
+            $category->priority_id = $request->priority_id; // <- nullable
             $category->save();
         });
 
-        return redirect()
-            ->route('admin.categories.index')
+        return redirect()->route('admin.categories.index')
             ->with('success', 'Category updated successfully.');
     }
 
     /**
-     * Hapus kategori. Cegah jika masih punya child.
+     * Hapus kategori (blok jika masih punya child).
      */
     public function destroy(Category $category)
     {
         if ($category->children()->exists()) {
-            return back()->with('error', 'Cannot delete: category still has sub‑categories.');
+            return back()->with('error', 'Cannot delete: category still has sub-categories.');
         }
 
         $category->delete();
 
-        return redirect()
-            ->route('admin.categories.index')
+        return redirect()->route('admin.categories.index')
             ->with('success', 'Category deleted successfully.');
     }
 
     /**
      * JSON tree untuk picker di Create Ticket.
-     * Tambahkan ?leaf=1 untuk hanya mengembalikan daun (anak tanpa child) saat dipilih.
+     * Tambahkan ?leaf=1 untuk hanya memilih daun.
      */
     public function tree(Request $request)
     {
         $leafOnly = (int) $request->query('leaf', 0) === 1;
 
-        $parents = Category::with(['children' => fn($q) => $q->orderBy('order')->orderBy('name')])
+        $parents = Category::with(['children' => fn($q) => $q->orderBy('name')])
             ->whereNull('parent_id')
-            ->orderBy('order')->orderBy('name')
+            ->orderBy('name')
             ->get(['id','name']);
 
         $toNode = function ($cat) use (&$toNode, $leafOnly) {
@@ -153,15 +150,32 @@ class CategoryController extends Controller
                 : [];
 
             return [
-                'id'       => (string) $cat->id,
-                'text'     => $cat->name,
-                'selectable' => !$children || !$leafOnly, // untuk frontend jika butuh
-                'children' => $children,
+                'id'         => (string) $cat->id,
+                'text'       => $cat->name,
+                'selectable' => !$children || !$leafOnly,
+                'children'   => $children,
             ];
         };
 
         return response()->json($parents->map(fn($p) => $toNode($p))->values());
     }
 
+    /* =========================
+     * Helpers
+     * ========================= */
+    private function generateUniqueSlug(string $name, $ignoreId = null): string
+    {
+        // slug dari original case (supaya rapi di URL)
+        $base = Str::slug($name) ?: 'category';
+        $slug = $base; $i = 2;
 
+        do {
+            $query = Category::where('slug', $slug);
+            if ($ignoreId) $query->where('id', '!=', $ignoreId);
+            $exists = $query->exists();
+            if ($exists) $slug = $base.'-'.$i++;
+        } while ($exists);
+
+        return $slug;
+    }
 }

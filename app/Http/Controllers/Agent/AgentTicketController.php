@@ -21,20 +21,32 @@ class AgentTicketController extends Controller
 
     public function show(Ticket $ticket)
     {
-        $ticket->load(['user:id,name', 'category:id,name', 'assignee:id,name', 'logs.user:id,name', 'attachments']);
+        $ticket->load([
+            'user:id,name',
+            // penting: bawa priority_id + relasi priority agar accessor bekerja
+            'category:id,name,parent_id,priority_id',
+            'category.priority:id,name,response_time_minutes',
+            'assignee:id,name',
+            'logs.user:id,name',
+            'attachments'
+        ]);
 
         // Kandidat teknisi: yang menangani kategori ticket
         $technicians = User::technicians()
+            ->with('categories:id,name')
             ->whereHas('categories', fn ($q) => $q->where('categories.id', $ticket->category_id))
             ->orderBy('name')
             ->get(['id','name']);
 
         // Fallback: jika kosong, ambil semua teknisi
         if ($technicians->isEmpty()) {
-            $technicians = User::technicians()->orderBy('name')->get(['id','name']);
+            $technicians = User::technicians()
+                ->with('categories:id,name')
+                ->orderBy('name')
+                ->get(['id','name']);
         }
 
-        // Tambahkan metrik ketersediaan (angka menit + label), urut dari yang tercepat
+        // Tambahkan metrik ketersediaan (dummy); urut dari yang tercepat
         $technicians = $technicians->map(function ($tech) {
                 $minutes = rand(10, 240); // TODO: ganti dengan real logic
                 $tech->available_minutes = $minutes;
@@ -46,6 +58,7 @@ class AgentTicketController extends Controller
 
         return view('agent.tickets.show', compact('ticket', 'technicians'));
     }
+
 
     public function manualAssign(Ticket $ticket)
     {

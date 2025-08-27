@@ -27,10 +27,12 @@
             'new'      => 'bg-gray-100 text-gray-700',
             'on_going' => 'bg-blue-100 text-blue-700',
             'resolved' => 'bg-green-100 text-green-700',
+            'cancelled'=> 'bg-rose-100 text-rose-700',
             default    => 'bg-gray-100 text-gray-700'
         };
-        $priorityDot = match(strtolower($ticket->priority)) {
-            'high'   => 'bg-blue-500',
+        $eff = strtolower($ticket->effective_priority ?? '');
+        $priorityDot = match($eff) {
+            'high'   => 'bg-red-500',
             'medium' => 'bg-yellow-400',
             'low'    => 'bg-green-500',
             default  => 'bg-gray-400'
@@ -78,8 +80,13 @@
                             <p class="text-gray-500">Prioritas</p>
                             <div class="inline-flex items-center gap-2">
                                 <span class="w-2.5 h-2.5 rounded-full {{ $priorityDot }}"></span>
-                                <span class="font-medium capitalize">{{ $ticket->priority }}</span>
+                                <span class="font-medium capitalize">{{ $ticket->effective_priority ?? '—' }}</span>
                             </div>
+                            @if(optional($ticket->category->priority)->name)
+                                <p class="text-[11px] text-gray-500 mt-1">
+                                    (Kategori: {{ $ticket->category->name }} • Priority: {{ $ticket->category->priority->name }})
+                                </p>
+                            @endif
                         </div>
                         <div>
                             <p class="text-gray-500">Teknisi</p>
@@ -111,7 +118,6 @@
             {{-- Attachments --}}
             <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
                 <h2 class="text-lg font-semibold text-gray-900 mb-3">Lampiran</h2>
-
                 @if($ticket->attachments->count())
                     @php
                         $imgs = $ticket->attachments->filter->is_image;
@@ -123,13 +129,10 @@
                             @foreach($imgs as $att)
                                 <figure class="rounded-lg overflow-hidden border border-gray-100 bg-gray-50">
                                     <img src="{{ $att->public_url }}"
-                                        alt="{{ basename($att->file_path) }}"
-                                        class="w-full h-40 object-cover"
-                                        loading="lazy"
-                                        onerror="
-                                        this.classList.add('hidden');
-                                        this.nextElementSibling.classList.remove('hidden');
-                                        ">
+                                         alt="{{ basename($att->file_path) }}"
+                                         class="w-full h-40 object-cover"
+                                         loading="lazy"
+                                         onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');">
                                     <div class="hidden p-3 text-center text-xs text-gray-500">Preview gagal</div>
                                     <figcaption class="px-2 py-1 text-[11px] text-gray-600 truncate">
                                         {{ basename($att->file_path) }}
@@ -145,7 +148,7 @@
                                 <li class="flex items-center justify-between gap-3 rounded-lg border border-gray-100 px-3 py-2">
                                     <span class="truncate">{{ basename($att->file_path) }}</span>
                                     <a href="{{ $att->public_url }}" download
-                                    class="shrink-0 rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
+                                       class="shrink-0 rounded-md border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
                                         Unduh
                                     </a>
                                 </li>
@@ -156,8 +159,6 @@
                     <p class="text-base text-gray-500">Tidak ada lampiran.</p>
                 @endif
             </div>
-
-
 
             {{-- Logs --}}
             <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
@@ -191,8 +192,30 @@
             </div>
         </div>
 
-        {{-- Right: Admin Actions --}}
+        {{-- Right: Admin Actions + SLA --}}
         <div class="space-y-6">
+            {{-- SLA (hanya saat NEW) --}}
+            <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
+                <h3 class="text-lg font-semibold text-gray-900 mb-2">SLA Response</h3>
+                @if($ticket->response_deadline && $ticket->status === 'new')
+                    <p class="text-sm text-gray-500">
+                        Batas respon: <span class="font-medium text-gray-700">{{ $ticket->response_deadline->format('d M Y, H:i') }}</span>
+                    </p>
+                    <div class="mt-2">
+                        <div id="slaCountdown"
+                             class="inline-flex items-center text-xl font-bold px-3 py-1.5 rounded-md"
+                             data-deadline="{{ $ticket->response_deadline->timestamp * 1000 }}"
+                             data-start="{{ $ticket->created_at->timestamp * 1000 }}">
+                            --
+                        </div>
+                        <p id="slaState" class="text-sm mt-1 text-gray-500">Counting…</p>
+                    </div>
+                @else
+                    <p class="text-sm text-gray-500">SLA response tidak berjalan (tiket sudah diproses/selesai atau tidak terdefinisi).</p>
+                @endif
+            </div>
+
+            {{-- Admin Actions: status & assignee (tanpa priority) --}}
             <div class="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4">Admin Actions</h3>
 
@@ -204,18 +227,8 @@
                     <div>
                         <label class="block text-sm text-gray-600 mb-1">Status</label>
                         <select name="status" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-base focus:ring-2 focus:ring-red-100 focus:border-red-300">
-                            @foreach(['new' => 'New','on_going' => 'On-Going','resolved' => 'Resolved'] as $value => $label)
+                            @foreach(['new' => 'New','on_going' => 'On-Going','resolved' => 'Resolved','cancelled' => 'Cancelled'] as $value => $label)
                                 <option value="{{ $value }}" @selected($ticket->status === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    {{-- Priority --}}
-                    <div>
-                        <label class="block text-sm text-gray-600 mb-1">Priority</label>
-                        <select name="priority" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-base focus:ring-2 focus:ring-red-100 focus:border-red-300">
-                            @foreach(['low' => 'Low','medium' => 'Medium','high' => 'High'] as $value => $label)
-                                <option value="{{ $value }}" @selected($ticket->priority === $value)>{{ $label }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -226,12 +239,9 @@
                         <select name="assignee_id" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-base focus:ring-2 focus:ring-red-100 focus:border-red-300">
                             <option value="">— Unassigned —</option>
                             @foreach($technicians as $tech)
-                                <option value="{{ $tech->id }}" @selected($ticket->assignee_id === $tech->id)>
-                                    {{ $tech->name }}
-                                </option>
+                                <option value="{{ $tech->id }}" @selected($ticket->assignee_id === $tech->id)>{{ $tech->name }}</option>
                             @endforeach
                         </select>
-                        <p class="text-xs text-gray-400 mt-1">Tip: tampilkan hanya teknisi yang menangani kategori ini.</p>
                     </div>
 
                     {{-- Note --}}
@@ -248,4 +258,47 @@
         </div>
     </div>
 </div>
+
+{{-- Countdown JS (aktif hanya saat NEW) --}}
+@if($ticket->response_deadline && $ticket->status === 'new')
+@push('scripts')
+<script>
+(function(){
+  const wrap  = document.getElementById('slaCountdown');
+  if(!wrap) return;
+  const label = document.getElementById('slaState');
+  const dlMs  = Number(wrap.getAttribute('data-deadline'));
+  const stMs  = Number(wrap.getAttribute('data-start'));
+  const fmt = (ms)=>{
+    const s = Math.max(0, Math.floor(ms/1000));
+    const d = Math.floor(s/86400);
+    const h = Math.floor((s%86400)/3600);
+    const m = Math.floor((s%3600)/60);
+    const sec = s%60;
+    if(d>0) return `${d}d ${h}h ${m}m ${sec}s`;
+    if(h>0) return `${h}h ${m}m ${sec}s`;
+    return `${m}m ${sec}s`;
+  };
+  const tick = ()=>{
+    const now  = Date.now();
+    const diff = dlMs - now;
+    if(diff <= 0){
+      wrap.textContent = 'OVERDUE';
+      wrap.className = 'inline-flex items-center text-xl font-bold px-3 py-1.5 rounded-md bg-red-100 text-red-700';
+      if(label) label.textContent = 'Lewat batas respons.';
+      return;
+    }
+    const total = dlMs - stMs;
+    const pct   = diff / total;
+    wrap.textContent = fmt(diff);
+    wrap.className = 'inline-flex items-center text-xl font-bold px-3 py-1.5 rounded-md ' +
+      (pct >= 0.5 ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700');
+    if(label) label.textContent = (pct >= 0.5) ? 'Masih dalam batas aman.' : 'Segera respon agar tidak overdue.';
+    requestAnimationFrame(()=>setTimeout(tick, 1000));
+  };
+  tick();
+})();
+</script>
+@endpush
+@endif
 @endsection
