@@ -79,12 +79,12 @@
               <td class="px-4 py-3 align-top text-gray-500">{{ $parents->firstItem() + $idx }}</td>
               <td class="px-4 py-3 align-top">
                 <button type="button"
-                        class="inline-flex items-center gap-2 text-gray-900 font-semibold leading-snug"
+                        class="inline-flex items-center gap-0.5 text-gray-900 font-semibold leading-snug"
                         @click="toggle('{{ $key }}')">
-                  <span class="text-gray-500 w-4 text-center" x-text="opened['{{ $key }}'] ? '▾' : '▸'"></span>
+                  <span class="text-gray-500 w-3 text-center" x-text="opened['{{ $key }}'] ? '▾' : '▸'"></span>
                   <span class="text-[15px]">{{ $parent->name }}</span>
                   @if($parent->children->count())
-                    <span class="text-[11px] px-1 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                    <span class="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
                       {{ $parent->children->count() }} sub
                     </span>
                   @endif

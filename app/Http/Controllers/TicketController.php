@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Models\TicketLog;
 use App\Models\Category;
 use App\Models\User;
+use App\Services\AutoAssigner;
 
 class TicketController extends Controller
 {
@@ -42,81 +43,55 @@ class TicketController extends Controller
      * Simpan tiket baru + auto assign teknisi sesuai kategori.
      * Priority diambil otomatis dari Category->priority (priorities table).
      */
-    public function store(Request $request)
-    {
-        $data = $request->validate([
-            'title'        => ['required','string','max:255'],
-            'category_id'  => ['required','exists:categories,id'],
-            // 'priority'    => dihapus —> priority diambil dari category
-            'description'  => ['required','string'],
-            'location'     => ['required','string','max:255'],
+    // ⬇️ GANTI method store() kamu dengan ini
+public function store(Request $request, AutoAssigner $assigner)
+{
+    $data = $request->validate([
+        'title'        => ['required','string','max:255'],
+        'category_id'  => ['required','exists:categories,id'],
+        'description'  => ['required','string'],
+        'location'     => ['required','string','max:255'],
+        'attachment'   => ['nullable','array'],
+        'attachment.*' => ['nullable','file','max:10240', 'mimetypes:image/jpeg,image/png,image/gif,image/webp,application/pdf'],
+    ]);
 
-            // Attachment rules: max 10MB/file, tipe umum
-            'attachment'   => ['nullable','array'],
-            'attachment.*' => ['nullable','file','max:10240', 'mimetypes:image/jpeg,image/png,image/gif,image/webp,application/pdf'],
-        ]);
+    // (opsional) ambil priority default dari category kalau kamu butuh set 'priority' string
+    $category = Category::with('priority')->findOrFail((int) $data['category_id']);
+    $ticketPriority = $this->mapPriorityNameToTicketValue(optional($category->priority)->name);
 
-        // Ambil kategori sekaligus relasi priority
-        $category = Category::with('priority')->findOrFail((int) $data['category_id']);
+    $ticket = Ticket::create([
+        'ticket_number' => 'TCK-' . now()->format('YmdHis'),
+        'user_id'       => auth()->id(),
+        'category_id'   => (int) $data['category_id'],
+        'title'         => $data['title'],
+        'description'   => $data['description'],
+        'location'      => $data['location'],
+        'status'        => 'new',           // status awal
+        // 'priority'    => $ticketPriority, // aktifkan jika kolom tickets.priority string
+        // 'priority_id' => optional($category->priority)->id, // aktifkan jika pakai foreign key
+    ]);
 
-        // Tentukan priority tiket dari kategori
-        $ticketPriority = $this->mapPriorityNameToTicketValue(optional($category->priority)->name);
-
-        $ticket = Ticket::create([
-            'ticket_number' => 'TCK-' . now()->format('YmdHis'),
-            'user_id'       => auth()->id(),
-            'category_id'   => (int) $data['category_id'],
-            'title'         => $data['title'],
-            'description'   => $data['description'],
-            'location'      => $data['location'],
-            'status'        => 'new',
-        ]);
-
-        // Upload lampiran ke disk 'public' (path relatif "attachments/xxx.ext")
-        if ($request->hasFile('attachment')) {
-            foreach ($request->file('attachment') as $file) {
-                if (!$file) continue;
-
-                $path = $file->store('attachments', 'public');
-                $ticket->attachments()->create(['file_path' => $path]);
-            }
+    // Upload lampiran
+    if ($request->hasFile('attachment')) {
+        foreach ($request->file('attachment') as $file) {
+            if (!$file) continue;
+            $path = $file->store('attachments', 'public');
+            $ticket->attachments()->create(['file_path' => $path]);
         }
-
-        // Auto-assign teknisi berdasarkan kategori (langsung pada kategori, fallback ke parent)
-        $category = Category::with('parent')->find($ticket->category_id);
-
-        // NOTE: sesuaikan query kandidat teknisi dengan skema relasi Anda
-        $candidateIds = method_exists($category, 'users')
-            ? ($category->users()->technicians()->pluck('users.id')->all() ?? [])
-            : [];
-
-        if (empty($candidateIds) && $category?->parent && method_exists($category->parent, 'users')) {
-            $candidateIds = $category->parent->users()->technicians()->pluck('users.id')->all() ?? [];
-        }
-
-        if (!empty($candidateIds)) {
-            // Pilih teknisi dengan beban tiket aktif paling sedikit
-            $loadMap = [];
-            foreach ($candidateIds as $uid) {
-                $loadMap[$uid] = Ticket::where('assignee_id', $uid)
-                    ->whereNotIn('status', ['resolved', 'cancelled'])
-                    ->count();
-            }
-            asort($loadMap);
-            $chosenId = array_key_first($loadMap);
-
-            $ticket->update(['assignee_id' => $chosenId]);
-
-            TicketLog::create([
-                'ticket_id' => $ticket->id,
-                'user_id'   => auth()->id(), // pencatat: user pembuat
-                'status'    => 'assigned',
-                'note'      => 'Auto-assigned to technician ID: '.$chosenId,
-            ]);
-        }
-
-        return redirect()->route('user.tickets.index')->with('success', 'Ticket berhasil dibuat.');
     }
+
+    // 🔹 POINT 4: coba auto-assign via service
+    $assigned = $assigner->tryAssign($ticket);
+
+    // ❌ jika TIDAK ada teknisi idle → tandai waiting for assign
+    if (!$assigned) {
+        $ticket->status = 'unassign'; // agar UI menampilkan "waiting for assign"
+        $ticket->save();
+    }
+
+    return redirect()->route('user.tickets.index')->with('success', 'Ticket berhasil dibuat.');
+}
+
 
     /**
      * Detail tiket milik user (authorization by ownership).

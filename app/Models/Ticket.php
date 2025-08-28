@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
 use App\Models\Priority;
+use App\Support\SlaResolver;
 
 class Ticket extends Model
 {
@@ -124,5 +125,57 @@ class Ticket extends Model
         if (!$minutes) return null;
 
         return $this->created_at->copy()->addMinutes((int)$minutes);
+    }
+
+    protected static function booted()
+    {
+        // Saat tiket dibuat
+        static::creating(function (Ticket $t) {
+            // jika belum diisi manual
+            if (empty($t->resolve_due_at)) {
+                $minutes = SlaResolver::resolveMinutesFor($t);
+                if ($minutes) {
+                    $t->resolve_due_at = now()->addMinutes($minutes);
+                }
+            }
+        });
+    
+        // Saat tiket diupdate (mis. priority berubah)
+        static::updating(function (Ticket $t) {
+            if ($t->isDirty('priority_id')) {
+                // kebijakan: hitung ulang dari SEKARANG (jelas di UI)
+                $minutes = SlaResolver::resolveMinutesFor($t);
+                if ($minutes) {
+                    $t->resolve_due_at = now()->addMinutes($minutes);
+                    $t->is_resolve_breached = false; // reset flag jika perlu
+                }
+            }
+        });
+    }
+    
+    // opsi helper
+    public function markResolved(): void
+    {
+        $this->resolved_at = now();
+        $this->status = 'resolved';
+        $this->save();
+    }
+    
+    public function checkResolveBreach(): void
+    {
+        if (!$this->resolved_at && $this->resolve_due_at && now()->greaterThan($this->resolve_due_at)) {
+            $this->is_resolve_breached = true;
+            $this->save();
+        }
+    }
+
+    public const TERMINAL_STATUSES = ['resolved','cancelled','closed'];
+
+    public function scopeActive($q)
+    {
+        // anggap semua status selain terminal = aktif
+        return $q->whereNotIn('status', self::TERMINAL_STATUSES);
+        // atau versi waktu:
+        // return $q->whereNull('resolved_at')->whereNot('status','cancelled');
     }
 }

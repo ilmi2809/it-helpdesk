@@ -41,4 +41,21 @@ class User extends Authenticatable
     {
         return $q->whereIn('role', ['it_support', 'technician']);
     }
+
+    public function openTickets() {
+        return $this->hasMany(Ticket::class, 'assignee_id')->active();
+    }
+
+    // Idle = tidak punya tiket aktif (status apa pun kecuali terminal)
+    public function scopeIdle($q) {
+        return $q->where('role','technician')
+                 ->whereDoesntHave('openTickets');
+    }
+
+    // Batas beban (kalau mau): teknisi boleh ≤ N tiket aktif
+    public function scopeWithMaxLoad($q, int $max) {
+        return $q->where('role','technician')
+                 ->withCount(['openTickets as active_load'])
+                 ->having('active_load','<=',$max);
+    }
 }

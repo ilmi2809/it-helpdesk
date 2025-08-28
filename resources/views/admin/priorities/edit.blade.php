@@ -13,7 +13,7 @@
       <input type="hidden" name="redirect" value="{{ $redirect ?? request('redirect') }}">
 
       <div>
-        <label class="block text-sm text-gray-600 mb-1">Response Time (minutes)</label>
+        <label class="block text-sm atext-gray-600 mb-1">Response Time (minutes)</label>
         <input type="number" name="response_time_minutes"
                value="{{ old('response_time_minutes', $priority->response_time_minutes) }}"
                min="1"

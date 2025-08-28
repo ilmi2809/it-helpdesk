@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 class Priority extends Model
 {
     public $timestamps = false;   // ← tambahkan baris ini
-    protected $fillable = ['name', 'response_time_minutes']; // sesuaikan kolom lain
+    protected $fillable = ['name', 'response_time_minutes', 'resolve_time_minutes']; // sesuaikan kolom lain
+    
     protected $casts = [
         'response_time_minutes' => 'integer',
     ];
@@ -22,5 +23,7 @@ class Priority extends Model
             WHEN 'Low' THEN 4
             ELSE 5 END");
     }
+
+    
 }
 

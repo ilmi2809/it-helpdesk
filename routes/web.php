@@ -47,9 +47,10 @@ Route::middleware(['auth', CheckRole::class . ':admin'])
     // 🔧 SLA Priorities
 
     Route::get('/priorities', [PriorityController::class, 'index'])->name('priorities.index');
-    Route::put('/priorities', [PriorityController::class, 'updateAll'])->name('priorities.updateAll');
+    // Route::put('/priorities', [PriorityController::class, 'updateAll'])->name('priorities.updateAll');
     Route::get('/priorities/{priority}/edit', [PriorityController::class, 'edit'])->name('priorities.edit');
     Route::put('/priorities/{priority}', [PriorityController::class, 'update'])->name('priorities.update');
+    Route::post('priorities/update-all', [App\Http\Controllers\Admin\PriorityController::class, 'updateAll'])->name('priorities.updateAll');
 
     // 📊 Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
