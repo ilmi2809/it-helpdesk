@@ -62,24 +62,30 @@ class AgentTicketController extends Controller
 
     public function manualAssign(Ticket $ticket)
     {
-        $ticket->load('category:id,name');
-
-        $technicians = User::technicians()
-            ->when($ticket->category_id, function ($q) use ($ticket) {
-                $q->whereHas('categories', fn ($c) => $c->where('categories.id', $ticket->category_id));
-            })
-            ->orderBy('name')
-            ->get(['id','name'])
+        // ambil semua teknisi yang relevan (misalnya role = it_support)
+        $technicians = User::where('role', 'it_support')
+            ->with('categories')
+            ->get()
             ->map(function ($tech) {
-                $m = rand(10, 120);
-                $tech->available_minutes = $m;
-                $tech->available_in      = "Available in {$m} minutes";
+                // cari tiket aktif milik teknisi
+                $activeTicket = Ticket::where('assignee_id', $tech->id)
+                    ->whereIn('status', ['new','on_going']) // status aktif
+                    ->orderByDesc('resolve_due_at')
+                    ->first();
+    
+                if ($activeTicket && $activeTicket->resolve_due_at) {
+                    $minutes = Carbon::now()->diffInMinutes($activeTicket->resolve_due_at, false);
+                    $tech->availability_label = $minutes > 0
+                        ? "Available in {$minutes} minutes"
+                        : "Available soon";
+                } else {
+                    $tech->availability_label = "Available now";
+                }
+    
                 return $tech;
-            })
-            ->sortBy('available_minutes')
-            ->values();
-
-        return view('agent.tickets.manual-assign', compact('ticket', 'technicians'));
+            });
+    
+        return view('agent.tickets.assign', compact('ticket', 'technicians'));
     }
 
     /**

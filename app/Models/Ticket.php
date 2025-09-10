@@ -30,7 +30,7 @@ class Ticket extends Model
         if ($value === null) { $this->attributes['status'] = null; return; }
 
         $normalized = Str::of($value)->lower()->replace([' ', '-'], '_')->toString();
-        $allowed = ['new','on_going','resolved','cancelled'];
+        $allowed = ['unassign','new','on_going','resolved','cancelled'];
 
         $this->attributes['status'] = in_array($normalized, $allowed, true)
             ? $normalized
