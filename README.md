@@ -61,4 +61,4 @@ Open http://127.0.0.1:8000. The seeders create sample directorates, departments,
 ## Team
 
 - **Ilmi Syahbana Hasanudin**: [@ilmi2809](https://github.com/ilmi2809)
-- [@ahmadaalifi](https://github.com/ahmadaalifi)
+- **Ahmad Alifi**: [@ahmadaalifi](https://github.com/ahmadaalifi)
