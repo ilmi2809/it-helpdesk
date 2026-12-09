@@ -16,7 +16,7 @@
             <div><span class="font-semibold">No Tiket:</span> {{ $ticket->ticket_number }}</div>
             <div><span class="font-semibold">Status:</span> {{ $ticket->status }}</div>
             <div><span class="font-semibold">Prioritas:</span> {{ $ticket->priority }}</div>
-            <div><span class="font-semibold">Kategori:</span> {{ $ticket->category->name }}</div>
+            <div><span class="font-semibold">Kategori:</span> {{ $ticket->category?->name ?? '-' }}</div>
             <div class="md:col-span-2"><span class="font-semibold">Deskripsi:</span> {{ $ticket->description }}</div>
         </div>
     </div>
@@ -59,7 +59,7 @@
                     <thead>
                         <tr class="border-b">
                             <th class="text-left py-2">Technician</th>
-                            <th class="text-left py-2">Availability</th>
+                            <th class="text-left py-2">Open tickets</th>
                             <th class="text-left py-2">Pilih</th>
                         </tr>
                     </thead>
@@ -67,7 +67,7 @@
                         @foreach ($technicians as $tech)
                         <tr class="border-b hover:bg-gray-50">
                             <td class="py-2">{{ $tech->name }}</td>
-                            <td class="py-2 text-red-500">{{ $tech->available_in }}</td>
+                            <td class="py-2">{{ $tech->open_tickets_count }}</td>
                             <td class="py-2">
                                 <input type="radio" name="technician_id" value="{{ $tech->id }}" required>
                             </td>
@@ -80,9 +80,7 @@
                 <button type="submit" class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 text-sm">
                     Assign
                 </button>
-                <form method="dialog">
-                    <button class="ml-2 px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 text-sm" onclick="document.getElementById('assignModal').close()">Close</button>
-                </form>
+                <button type="button" class="ml-2 px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 text-sm" onclick="document.getElementById('assignModal').close()">Close</button>
             </div>
         </form>
     </dialog>

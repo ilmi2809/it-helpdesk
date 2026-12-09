@@ -23,11 +23,11 @@ class TechnicianDashboardController extends Controller
             ->count();
 
         $ticketsResolved = Ticket::where('assignee_id', $user->id)
-            ->where('status', 'Selesai')
+            ->where('status', Ticket::STATUS_RESOLVED)
             ->count();
 
         $pendingTickets = Ticket::where('assignee_id', $user->id)
-            ->where('status', '!=', 'Selesai')
+            ->where('status', '!=', Ticket::STATUS_RESOLVED)
             ->count();
 
         $slaBreaches = Ticket::where('assignee_id', $user->id)

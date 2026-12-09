@@ -9,9 +9,9 @@ class AgentDashboardController extends Controller
 {
     public function index()
     {
-        $newCount = Ticket::where('status', 'New')->count();
-        $onGoingCount = Ticket::where('status', 'On-Going')->count();
-        $resolvedCount = Ticket::where('status', 'Resolved')->count();
+        $newCount = Ticket::where('status', Ticket::STATUS_NEW)->count();
+        $onGoingCount = Ticket::where('status', Ticket::STATUS_ON_GOING)->count();
+        $resolvedCount = Ticket::where('status', Ticket::STATUS_RESOLVED)->count();
         $totalCount = Ticket::count();
 
         $latestTickets = Ticket::latest()->take(5)->get();

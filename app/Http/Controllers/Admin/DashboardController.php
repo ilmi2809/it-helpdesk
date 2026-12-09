@@ -23,15 +23,16 @@ class DashboardController extends Controller
         $ticketsYesterday = Ticket::whereDate('created_at', $yesterday)->count();
 
         // Status tiket
-        $openTickets = Ticket::where('status', 'On-Going')->count();
-        $resolvedTickets = Ticket::where('status', 'Resolved')->count();
+        $openTickets = Ticket::where('status', Ticket::STATUS_ON_GOING)->count();
+        $resolvedTickets = Ticket::where('status', Ticket::STATUS_RESOLVED)->count();
 
-        // Tiket resolved yang melewati SLA (jika relasi SLA tersedia)
-        $slaBreached = Ticket::where('status', 'Resolved')
-            ->whereHas('category.slaPolicy', function ($query) {
-                $query->whereRaw('EXTRACT(EPOCH FROM (tickets.updated_at - tickets.created_at)) > (sla_policies.resolution_time_minutes * 60)');
-            })
+        // is_sla_breached is set by Ticket when a ticket is resolved.
+        $slaBreached = Ticket::where('status', Ticket::STATUS_RESOLVED)
+            ->where('is_sla_breached', true)
             ->count();
+        $compliant = $resolvedTickets - $slaBreached;
+        $nonCompliant = $slaBreached;
+        $slaRate = $resolvedTickets > 0 ? round($compliant / $resolvedTickets * 100) : null;
 
         // Tiket minggu ini & minggu lalu
         $weeklyTicketTotal = Ticket::whereBetween('created_at', [
@@ -52,12 +53,6 @@ class DashboardController extends Controller
         // Data per kategori
         $categoryData = Category::withCount('tickets')->get();
 
-        // Dummy SLA metric (jika belum ada hitungan dinamis)
-        $slaRate = 95;
-        $compliant = 70;
-        $nonCompliant = 30;
-        $slaGrowth = -2;
-
         return view('admin.dashboard.index', compact(
             'ticketsToday',
             'ticketsYesterday',
@@ -69,8 +64,7 @@ class DashboardController extends Controller
             'compliant',
             'nonCompliant',
             'weeklyTicketTotal',
-            'weeklyGrowth',
-            'slaGrowth'
+            'weeklyGrowth'
         ));
     }
 

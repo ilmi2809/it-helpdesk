@@ -42,9 +42,8 @@
                 <div class="flex items-center mb-1">
                     @php
                         $color = match($ticket->status) {
-                            'Pending' => 'bg-yellow-400',
-                            'Resolved' => 'bg-green-500',
-                            'Closed' => 'bg-gray-500',
+                            'on_going' => 'bg-yellow-400',
+                            'resolved' => 'bg-green-500',
                             default => 'bg-blue-500'
                         };
                     @endphp

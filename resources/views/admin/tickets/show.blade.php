@@ -74,23 +74,17 @@
             <div class="flex items-center gap-4 mb-4">
                 <span class="text-2xl">🖼️</span>
                 <p class="text-sm">{{ basename($attachment->file_path) }}</p>
-                <a href="{{ asset($attachment->file_path) }}" target="_blank" class="ml-auto text-sm px-3 py-1 rounded bg-gray-100 hover:bg-gray-200">Unduh</a>
+                <a href="{{ route('attachments.download', $attachment) }}" class="ml-auto text-sm px-3 py-1 rounded bg-gray-100 hover:bg-gray-200">Unduh</a>
             </div>
         @endforeach
     </div>
     @endif
 
-    {{-- Unduh Tiket --}}
-    <form action="#" method="POST" class="mb-8">
-        @csrf
-        <button type="submit" class="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700">Unduh Tiket</button>
-    </form>
-
     {{-- Reply to Ticket --}}
     <div class="bg-white rounded-md shadow p-6">
         <h2 class="text-md font-bold mb-4">Reply to Ticket</h2>
 
-        <form method="POST" action="">
+        <form method="POST" action="{{ route('admin.tickets.reply', $ticket) }}">
             @csrf
             <div class="grid grid-cols-3 gap-4 mb-4 text-sm">
                 <div>
@@ -107,7 +101,7 @@
                 <div>
                     <p class="text-gray-600">Status</p>
                     <select name="status" class="w-full border rounded px-3 py-2">
-                        <option value="on_going" {{ $ticket->status == 'on-Going' ? 'selected' : '' }}>On-Going</option>
+                        <option value="on_going" {{ $ticket->status == 'on_going' ? 'selected' : '' }}>On-Going</option>
                         <option value="new" {{ $ticket->status == 'new' ? 'selected' : '' }}>New</option>
                         <option value="resolved" {{ $ticket->status == 'resolved' ? 'selected' : '' }}>Resolved</option>
                     </select>

@@ -12,14 +12,14 @@
                 <p><strong>Status:</strong> {{ ucfirst($ticket->status) }}</p>
                 <p><strong>Tanggal Dibuat:</strong> {{ $ticket->created_at->format('d M Y H:i') }}</p>
                 <p><strong>Prioritas:</strong> {{ $ticket->priority }}</p>
-                <p><strong>Kategori:</strong> {{ $ticket->category->name }}</p>
+                <p><strong>Kategori:</strong> {{ $ticket->category?->name ?? '-' }}</p>
                 <p><strong>Deskripsi:</strong> {{ $ticket->description }}</p>
             </div>
 
             <div class="bg-white p-4 rounded shadow">
                 <h2 class="text-lg font-semibold">Log Aktivitas</h2>
                 @foreach($ticket->logs as $log)
-                    <p>{{ $log->activity }} - {{ $log->created_at->format('d M Y, H:i') }}</p>
+                    <p>{{ $log->status }}: {{ $log->note }} -{{ $log->created_at->format('d M Y, H:i') }}</p>
                 @endforeach
             </div>
 
@@ -29,7 +29,7 @@
                 <ul>
                     @foreach($ticket->attachments as $attachment)
                         <li>
-                            <a href="{{ asset('storage/'.$attachment->file_path) }}" class="text-blue-500" download>{{ $attachment->file_name }}</a>
+                            <a href="{{ route('attachments.download', $attachment) }}" class="text-blue-500">{{ basename($attachment->file_path) }}</a>
                         </li>
                     @endforeach
                 </ul>
@@ -58,6 +58,15 @@
                     </select>
 
                     <button class="w-full bg-blue-600 text-white py-2 rounded" type="submit">Update Ticket</button>
+                </form>
+            </div>
+
+            <div class="bg-white p-4 rounded shadow">
+                <h3 class="text-lg font-semibold mb-2">Reply</h3>
+                <form method="POST" action="{{ route('technician.tickets.reply', $ticket) }}">
+                    @csrf
+                    <textarea name="note" rows="3" required class="w-full border rounded p-2 mb-4"></textarea>
+                    <button class="w-full bg-blue-600 text-white py-2 rounded" type="submit">Send Reply</button>
                 </form>
             </div>
         </div>

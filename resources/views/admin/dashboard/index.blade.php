@@ -9,9 +9,9 @@
     {{-- Summary Cards --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <x-dashboard-card title="Tickets Today" :value="$ticketsToday" :growth="$ticketsYesterday > 0 ? round((($ticketsToday - $ticketsYesterday) / $ticketsYesterday) * 100) : 100" color="green" />
-        <x-dashboard-card title="Open" :value="$openTickets" growth="-2" color="red" />
-        <x-dashboard-card title="Resolved" :value="$resolvedTickets" growth="+10" color="green" />
-        <x-dashboard-card title="SLA Breach" :value="$slaBreached" growth="+1" color="green" />
+        <x-dashboard-card title="Open" :value="$openTickets" color="red" />
+        <x-dashboard-card title="Resolved" :value="$resolvedTickets" color="green" />
+        <x-dashboard-card title="SLA Breach" :value="$slaBreached" color="red" />
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -44,11 +44,10 @@
         <div class="bg-white p-6 rounded-xl shadow-md hover:shadow-lg transition">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-lg font-semibold text-gray-800">SLA Compliance Rate</h2>
-                <span class="text-xs text-gray-500">Last 30 Days</span>
+                <span class="text-xs text-gray-500">Resolved tickets</span>
             </div>
 
-            <div class="text-3xl font-bold text-gray-800 mb-1">{{ $slaRate }}%</div>
-            <div class="text-sm text-red-500 mb-6">{{ $slaGrowth }}%</div>
+            <div class="text-3xl font-bold text-gray-800 mb-6">{{ $slaRate === null ? '-' : $slaRate . '%' }}</div>
 
             <div class="grid grid-cols-2 gap-4 items-end h-32">
                 <div class="text-center">

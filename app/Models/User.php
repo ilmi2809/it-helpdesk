@@ -12,6 +12,10 @@ class User extends Authenticatable
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
 
+    // Must match the role enum in the create_users_table migration.
+    public const ROLES = ['user', 'admin', 'it_support', 'helpdesk_agent'];
+    public const ROLE_TECHNICIAN = 'it_support';
+
     /**
      * The attributes that are mass assignable.
      *
@@ -50,6 +54,11 @@ class User extends Authenticatable
     public function handledCategories()
     {
         return $this->belongsToMany(Category::class, 'category_technician', 'technician_id', 'category_id');
+    }
+
+    public function assignedTickets()
+    {
+        return $this->hasMany(Ticket::class, 'assignee_id');
     }
 
 }

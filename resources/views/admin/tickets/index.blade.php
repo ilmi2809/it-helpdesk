@@ -53,7 +53,7 @@
 
         @php
         $currentStatus = request('status', 'all');
-        $statusOptions = ['all' => 'All Tickets', 'new' => 'New', 'on-going' => 'On-Going', 'resolved' => 'Resolved'];
+        $statusOptions = ['all' => 'All Tickets', 'new' => 'New', 'on_going' => 'On-Going', 'resolved' => 'Resolved'];
         @endphp
 
         <div class="flex space-x-6 border-b mb-4">

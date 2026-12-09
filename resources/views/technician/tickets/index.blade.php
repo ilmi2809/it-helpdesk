@@ -28,5 +28,7 @@
         </div>
         @endforeach
     </div>
+
+    {{ $tickets->links() }}
 </div>
 @endsection

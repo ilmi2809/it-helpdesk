@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Category;
+use App\Models\Ticket;
+use App\Models\TicketLog;
 use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
@@ -31,13 +33,12 @@ class UserController extends Controller
             'name'         => 'required|string|max:255',
             'email'        => 'required|email|unique:users,email',
             'password'     => 'required|string|min:6',
-            'role'         => 'required|in:user,admin,helpdesk_agent,technician,it_support',
+            'role'         => 'required|in:' . implode(',', User::ROLES),
             'categories'   => 'nullable|array',
             'categories.*' => 'exists:categories,id',
         ]);
 
-        // Map 'technician' to 'it_support' before saving
-        $role = $request->role === 'technician' ? 'it_support' : $request->role;
+        $role = $request->role;
 
         $user = User::create([
             'name'     => $request->name,
@@ -66,13 +67,12 @@ class UserController extends Controller
         $request->validate([
             'name'         => 'required|string|max:255',
             'email'        => 'required|email|unique:users,email,' . $user->id,
-            'role'         => 'required|in:user,admin,helpdesk_agent,technician,it_support',
+            'role'         => 'required|in:' . implode(',', User::ROLES),
             'categories'   => 'nullable|array',
             'categories.*' => 'exists:categories,id',
         ]);
 
-        // Map 'technician' to 'it_support' before updating
-        $role = $request->role === 'technician' ? 'it_support' : $request->role;
+        $role = $request->role;
 
         $user->update([
             'name'  => $request->name,
@@ -91,6 +91,15 @@ class UserController extends Controller
 
     public function destroy(User $user)
     {
+        if ($user->is(auth()->user())) {
+            return back()->with('error', 'You cannot delete your own account.');
+        }
+
+        // Tickets and log entries are history; the database also refuses this delete.
+        if (Ticket::where('user_id', $user->id)->exists() || TicketLog::where('user_id', $user->id)->exists()) {
+            return back()->with('error', 'This user has tickets or ticket history and cannot be deleted.');
+        }
+
         $user->handledCategories()->detach();
         $user->delete();
 

@@ -53,12 +53,19 @@ Route::middleware(['auth', CheckRole::class . ':admin'])
     Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
     // 🗂 Categories
-    Route::resource('categories', CategoryController::class)->except(['show']);
+    // The create form is part of the index page.
+    Route::resource('categories', CategoryController::class)->except(['show', 'create']);
 
     // 🎫 Tickets
     Route::get('/tickets', [AdminTicketController::class, 'index'])->name('tickets.index');
     Route::get('/tickets/{ticket}', [AdminTicketController::class, 'show'])->name('tickets.show');
+    Route::post('/tickets/{ticket}/reply', [AdminTicketController::class, 'reply'])->name('tickets.reply');
 });
+
+// Attachment download; access is checked in the controller.
+Route::get('/attachments/{attachment}', [PublicTicketController::class, 'downloadAttachment'])
+    ->middleware('auth')
+    ->name('attachments.download');
 
 /*
 |--------------------------------------------------------------------------
@@ -88,7 +95,6 @@ Route::middleware(['auth', CheckRole::class . ':helpdesk_agent'])
         Route::get('/tickets', [AgentTicketController::class, 'index'])->name('tickets.index');
         Route::get('/tickets/manual', [AgentTicketController::class, 'manualList'])->name('tickets.manual');
         Route::get('/tickets/{ticket}', [AgentTicketController::class, 'show'])->name('tickets.show');
-        Route::get('/tickets/{ticket}/manual-assign', [AgentTicketController::class, 'manualAssign'])->name('tickets.manual-assign');
         Route::post('/tickets/{ticket}/assign', [AgentTicketController::class, 'storeAssign'])->name('tickets.assign');
     });
 

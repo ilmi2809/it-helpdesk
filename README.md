@@ -33,7 +33,7 @@ An internal IT ticketing web application built during an IT internship at PT Ker
 |---|---|
 | Backend | Laravel 12, PHP 8.2 |
 | Frontend | Blade, Tailwind CSS |
-| Database | MySQL |
+| Database | MySQL (SQLite works for local dev and tests) |
 | Build | Vite |
 | Process | Scrum, 12-week development cycle |
 
